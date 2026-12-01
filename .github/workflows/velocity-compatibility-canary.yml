@@ -94,7 +94,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Java 21 build toolchain
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -199,7 +199,7 @@ jobs:
       # Velocity 4.x API classes target Java 25, so compiling against them needs JDK 25,
       # while maven.compiler.release stays 21 so the output remains loadable on 3.5.1.
       - name: Set up Java 25 compile-canary toolchain
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
@@ -255,7 +255,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Java 21 build toolchain
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
