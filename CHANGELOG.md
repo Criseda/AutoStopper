@@ -4,6 +4,10 @@ All notable AutoStopper changes are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The canonical build now uses the checksummed Maven 3.10.2 Wrapper (#191).
+
 ## [3.0.0] - 2026-11-20
 
 ### Changed
