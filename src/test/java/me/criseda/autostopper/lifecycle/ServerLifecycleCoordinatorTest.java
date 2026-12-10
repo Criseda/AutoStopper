@@ -28,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.stubbing.Answer;
 import org.slf4j.Logger;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -517,6 +518,198 @@ class ServerLifecycleCoordinatorTest {
         verification.complete(ContainerStatus.STOPPED);
 
         assertEquals(Optional.empty(), coordinator.state("survival"));
+    }
+
+    @Test
+    void refusalRightAfterStartupIsRetriedOnceAndThenConnects() {
+        useStartupRefusalRetryDelay(Duration.ZERO);
+        startStoppedServer();
+        RetryHarness player = retryPlayer("retried", false);
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(player.player, targetServer, mapping);
+        player.first.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "still booting"));
+
+        verify(player.player, timeout(5_000).times(2)).createConnectionRequest(targetServer);
+        assertFalse(outcome.isDone());
+        player.second.complete(result(ConnectionRequestBuilder.Status.SUCCESS, null));
+
+        assertEquals(ConnectionOutcome.CONNECTED, outcome.join());
+        assertEquals(Optional.of(ServerLifecycleState.READY), coordinator.state("survival"));
+        verify(player.player, never()).disconnect(any(Component.class));
+        verify(logger).warn("Connection to server {} completed with status {}: {}",
+                "survival", ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "still booting");
+        assertEquals(1, recorded.operationCount(TelemetryOperationType.CONNECTION_WAIT));
+    }
+
+    @Test
+    void secondRefusalAfterStartupFailsAndDisconnectsInitialPlayer() {
+        useStartupRefusalRetryDelay(Duration.ZERO);
+        startStoppedServer();
+        RetryHarness player = retryPlayer("refused-twice", true);
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(player.player, targetServer, mapping);
+        player.first.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, null));
+        verify(player.player, timeout(5_000).times(2)).createConnectionRequest(targetServer);
+        player.second.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, null));
+
+        assertEquals(ConnectionOutcome.SERVER_DISCONNECTED, outcome.join());
+        verify(player.player, times(2)).createConnectionRequest(targetServer);
+        verify(player.player).disconnect(argThat(this::containsRefused));
+        assertEquals(Optional.of(ServerLifecycleState.FAILED), coordinator.state("survival"));
+    }
+
+    @Test
+    void refusalOfReadyServerIsNotRetried() {
+        when(serverManager.getServerStatusAsync(mapping))
+                .thenReturn(CompletableFuture.completedFuture(ContainerStatus.RUNNING));
+        connectSuccessfully("first");
+        RetryHarness kicked = retryPlayer("kicked", false);
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(kicked.player, targetServer, mapping);
+        kicked.first.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "banned"));
+
+        assertEquals(ConnectionOutcome.SERVER_DISCONNECTED, outcome.join());
+        verify(kicked.player).createConnectionRequest(targetServer);
+        verify(kicked.player).sendMessage(argThat(this::containsRefused));
+    }
+
+    @Test
+    void initialPlayerWhoseConnectionFailsIsDisconnectedWithTheFailure() {
+        when(serverManager.getServerStatusAsync(mapping))
+                .thenReturn(CompletableFuture.completedFuture(ContainerStatus.RUNNING));
+        connectSuccessfully("first");
+        PlayerHarness joining = initialPlayer("joining");
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(joining.player, targetServer, mapping);
+        joining.connection.completeExceptionally(new IllegalStateException("connection exploded"));
+
+        assertEquals(ConnectionOutcome.CONNECTION_FAILED, outcome.join());
+        verify(joining.player).disconnect(argThat(this::containsCouldNotConnect));
+    }
+
+    @Test
+    void initialPlayerWithConnectionInProgressIsNotDisconnected() {
+        when(serverManager.getServerStatusAsync(mapping))
+                .thenReturn(CompletableFuture.completedFuture(ContainerStatus.RUNNING));
+        connectSuccessfully("first");
+        PlayerHarness joining = initialPlayer("joining-in-progress");
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(joining.player, targetServer, mapping);
+        joining.complete(ConnectionRequestBuilder.Status.CONNECTION_IN_PROGRESS);
+
+        assertEquals(ConnectionOutcome.CONNECTION_IN_PROGRESS, outcome.join());
+        verify(joining.player, never()).disconnect(any(Component.class));
+    }
+
+    @Test
+    void playerLeavingDuringRefusalRetryIsAbandonedWithoutReconnecting() {
+        useStartupRefusalRetryDelay(Duration.ofHours(1));
+        startStoppedServer();
+        RetryHarness player = retryPlayer("leaves", false);
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(player.player, targetServer, mapping);
+        player.first.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, null));
+        assertFalse(outcome.isDone());
+
+        coordinator.discardPlayer(player.player);
+
+        assertEquals(ConnectionOutcome.PLAYER_DISCONNECTED, outcome.join());
+        verify(player.player).createConnectionRequest(targetServer);
+    }
+
+    @Test
+    void shutdownDuringRefusalRetryEndsTheWaiter() {
+        useStartupRefusalRetryDelay(Duration.ofHours(1));
+        startStoppedServer();
+        RetryHarness player = retryPlayer("shutdown", false);
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(player.player, targetServer, mapping);
+        player.first.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, null));
+        coordinator.shutdown();
+
+        assertEquals(ConnectionOutcome.PROXY_SHUTDOWN, outcome.join());
+        verify(player.player).createConnectionRequest(targetServer);
+    }
+
+    @Test
+    void retryThatCannotBeScheduledFailsTheWaiter() {
+        AutoStopperExecutor executor = new AutoStopperExecutor();
+        coordinator = new ServerLifecycleCoordinator(logger, serverManager, new ServerHoldRegistry(),
+                executor, System::nanoTime, recorded, Duration.ofHours(1));
+        startStoppedServer();
+        RetryHarness player = retryPlayer("unscheduled", false);
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(player.player, targetServer, mapping);
+        executor.shutdown(Duration.ofSeconds(1));
+
+        player.first.complete(result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, null));
+
+        assertEquals(ConnectionOutcome.SERVER_DISCONNECTED, outcome.join());
+        verify(player.player).createConnectionRequest(targetServer);
+    }
+
+    @Test
+    void disconnectReasonIsLoggedAsOneBoundedLine() {
+        ConnectionRequestBuilder.Result multiline =
+                result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "line one\nline two");
+        ConnectionRequestBuilder.Result blank =
+                result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "  ");
+        ConnectionRequestBuilder.Result missing =
+                result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, null);
+        ConnectionRequestBuilder.Result huge =
+                result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "x".repeat(1_000));
+
+        assertEquals("line one line two", WaiterConnector.describeReason(multiline));
+        assertEquals("no reason given", WaiterConnector.describeReason(blank));
+        assertEquals("no reason given", WaiterConnector.describeReason(missing));
+        assertEquals("x".repeat(256) + "…", WaiterConnector.describeReason(huge));
+    }
+
+    private void useStartupRefusalRetryDelay(Duration delay) {
+        coordinator = new ServerLifecycleCoordinator(logger, serverManager, new ServerHoldRegistry(),
+                new AutoStopperExecutor(), System::nanoTime, recorded, delay);
+    }
+
+    private void startStoppedServer() {
+        when(serverManager.getServerStatusAsync(mapping))
+                .thenReturn(CompletableFuture.completedFuture(ContainerStatus.STOPPED));
+        when(serverManager.startServerAsync(mapping))
+                .thenReturn(CompletableFuture.completedFuture(ContainerStatus.RUNNING));
+    }
+
+    private RetryHarness retryPlayer(String name, boolean initial) {
+        Player player = mock(Player.class, name);
+        ConnectionRequestBuilder request = mock(ConnectionRequestBuilder.class, name + "-request");
+        CompletableFuture<ConnectionRequestBuilder.Result> first = new CompletableFuture<>();
+        CompletableFuture<ConnectionRequestBuilder.Result> second = new CompletableFuture<>();
+        lenient().when(player.getUniqueId())
+                .thenReturn(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        lenient().when(player.isActive()).thenReturn(true);
+        lenient().when(player.getCurrentServer()).thenReturn(
+                initial ? Optional.empty() : Optional.of(mock(ServerConnection.class)));
+        lenient().when(player.createConnectionRequest(targetServer)).thenReturn(request);
+        lenient().when(request.connect()).thenReturn(first, second);
+        return new RetryHarness(player, first, second);
+    }
+
+    private static ConnectionRequestBuilder.Result result(ConnectionRequestBuilder.Status status, String reason) {
+        ConnectionRequestBuilder.Result result = mock(ConnectionRequestBuilder.Result.class);
+        lenient().when(result.getStatus()).thenReturn(status);
+        lenient().when(result.getReasonComponent())
+                .thenReturn(Optional.ofNullable(reason).map(Component::text));
+        return result;
+    }
+
+    private record RetryHarness(Player player,
+            CompletableFuture<ConnectionRequestBuilder.Result> first,
+            CompletableFuture<ConnectionRequestBuilder.Result> second) {
     }
 
     private void connectSuccessfully(String name) {

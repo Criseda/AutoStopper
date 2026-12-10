@@ -7,6 +7,16 @@ All notable AutoStopper changes are documented here.
 ### Changed
 
 - The canonical build now uses the checksummed Maven 3.10.2 Wrapper (#191).
+- When the backend refuses a player in the connection made right after startup, AutoStopper retries
+  that player once after one second instead of failing straight away (#192).
+- The proxy log warning for an unsuccessful backend connection now includes the disconnect
+  reason Velocity received (#192).
+
+### Fixed
+
+- A player who joined the proxy straight into a monitored server and whose connection then failed
+  was left connected with no server and no message. AutoStopper now disconnects them with the
+  failure message (#192).
 
 ## [3.0.0] - 2026-11-20
 
