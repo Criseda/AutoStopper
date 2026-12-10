@@ -53,6 +53,13 @@ public final class ServerLifecycleCoordinator {
     public ServerLifecycleCoordinator(Logger logger, ServerManager serverManager,
             ServerHoldRegistry holdRegistry, AutoStopperExecutor executor,
             LongSupplier nanoTime, LifecycleTelemetry telemetry) {
+        this(logger, serverManager, holdRegistry, executor, nanoTime, telemetry,
+                WaiterConnector.DEFAULT_STARTUP_REFUSAL_RETRY_DELAY);
+    }
+
+    ServerLifecycleCoordinator(Logger logger, ServerManager serverManager,
+            ServerHoldRegistry holdRegistry, AutoStopperExecutor executor,
+            LongSupplier nanoTime, LifecycleTelemetry telemetry, Duration startupRefusalRetryDelay) {
         Objects.requireNonNull(logger, "logger");
         this.serverManager = Objects.requireNonNull(serverManager, "serverManager");
         this.holdRegistry = Objects.requireNonNull(holdRegistry, "holdRegistry");
@@ -60,7 +67,9 @@ public final class ServerLifecycleCoordinator {
         Objects.requireNonNull(nanoTime, "nanoTime");
         this.telemetry = Objects.requireNonNull(telemetry, "telemetry");
         this.runtime = new LifecycleRuntime(logger, nanoTime);
-        this.connector = new WaiterConnector(runtime, serverManager, telemetry, logger);
+        Objects.requireNonNull(startupRefusalRetryDelay, "startupRefusalRetryDelay");
+        this.connector = new WaiterConnector(runtime, serverManager, executor, startupRefusalRetryDelay,
+                telemetry, logger);
         this.pipeline = new StartupPipeline(runtime, connector, serverManager, telemetry, logger);
         this.manual = new ManualOperations(runtime, pipeline, serverManager, executor, telemetry);
     }

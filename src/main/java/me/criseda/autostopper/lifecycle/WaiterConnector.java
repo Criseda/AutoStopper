@@ -14,42 +14,61 @@ import me.criseda.autostopper.telemetry.TelemetryOperationType;
 import me.criseda.autostopper.telemetry.TelemetryOrigin;
 import me.criseda.autostopper.telemetry.TelemetryOutcome;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.TranslatableComponent;
 import org.slf4j.Logger;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
  * Owns how every connection waiter ends: connected (or refused) by Velocity, failed with its
  * startup, discarded with its player, or abandoned at shutdown. Each path completes the waiter's
  * future exactly once, records its telemetry, and delivers its queued notifications.
+ *
+ * <p>A backend that has only just passed readiness can still drop a login while it finishes
+ * booting, so a waiter connected straight after startup that the backend refuses is retried once
+ * after {@link #DEFAULT_STARTUP_REFUSAL_RETRY_DELAY}. The waiter stays registered, and so keeps
+ * the server busy, until the retry ends.
  */
 final class WaiterConnector {
+    static final Duration DEFAULT_STARTUP_REFUSAL_RETRY_DELAY = Duration.ofSeconds(1);
+    private static final int MAX_LOGGED_REASON_LENGTH = 256;
+
     private final LifecycleRuntime runtime;
     private final ServerManager serverManager;
+    private final AutoStopperExecutor executor;
+    private final Duration startupRefusalRetryDelay;
     private final LifecycleTelemetry telemetry;
     private final Logger logger;
 
-    WaiterConnector(LifecycleRuntime runtime, ServerManager serverManager, LifecycleTelemetry telemetry,
-            Logger logger) {
+    WaiterConnector(LifecycleRuntime runtime, ServerManager serverManager, AutoStopperExecutor executor,
+            Duration startupRefusalRetryDelay, LifecycleTelemetry telemetry, Logger logger) {
         this.runtime = runtime;
         this.serverManager = serverManager;
+        this.executor = executor;
+        this.startupRefusalRetryDelay = startupRefusalRetryDelay;
         this.telemetry = telemetry;
         this.logger = logger;
     }
 
-    /** Connects every waiter of a server that just became ready. */
+    /** Connects every waiter of a server that just became ready, retrying a refusal once. */
     void connectAll(LifecycleEntry entry, List<ConnectionWaiter> waiters) {
         for (ConnectionWaiter waiter : waiters) {
-            connectWaiter(entry, waiter);
+            connectWaiter(entry, waiter, true);
             drainNotifications(waiter);
         }
     }
 
     void connectWaiter(LifecycleEntry entry, ConnectionWaiter waiter) {
+        connectWaiter(entry, waiter, false);
+    }
+
+    private void connectWaiter(LifecycleEntry entry, ConnectionWaiter waiter, boolean retryRefusal) {
         if (runtime.isShutdown() || waiter.isFinished()) {
             return;
         }
@@ -95,8 +114,48 @@ final class WaiterConnector {
             if (runtime.isShutdown()) {
                 return;
             }
-            finishWaiter(entry, waiter, classify(serverName, result, error));
+            ConnectionOutcome outcome = classify(serverName, result, error);
+            if (retryRefusal && outcome == ConnectionOutcome.SERVER_DISCONNECTED
+                    && scheduleRefusalRetry(entry, waiter)) {
+                return;
+            }
+            finishWaiter(entry, waiter, outcome);
         });
+    }
+
+    /**
+     * Schedules the single retry of a waiter refused straight after startup.
+     *
+     * @return {@code false} if the waiter must be finished now instead
+     */
+    private boolean scheduleRefusalRetry(LifecycleEntry entry, ConnectionWaiter waiter) {
+        synchronized (entry) {
+            if (runtime.isShutdown() || waiter.isFinished()) {
+                return false;
+            }
+            waiter.detachConnection();
+        }
+        String serverName = entry.mapping().serverName();
+        logger.info("Server {} refused a player right after becoming ready; retrying once in {}ms",
+                serverName, startupRefusalRetryDelay.toMillis());
+        CompletableFuture<Void> retry;
+        try {
+            retry = executor.supplyAfter(startupRefusalRetryDelay, () -> {
+                connectWaiter(entry, waiter, false);
+                drainNotifications(waiter);
+                return null;
+            });
+        } catch (RuntimeException error) {
+            logger.debug("Could not schedule a connection retry for server {}", serverName, error);
+            return false;
+        }
+        retry.whenComplete((ignored, error) -> {
+            if (error != null) {
+                logger.debug("Connection retry for server {} did not run", serverName, error);
+                finishWaiter(entry, waiter, ConnectionOutcome.SERVER_DISCONNECTED);
+            }
+        });
+        return true;
     }
 
     private ConnectionOutcome classify(String serverName, ConnectionRequestBuilder.Result result, Throwable error) {
@@ -119,13 +178,54 @@ final class WaiterConnector {
                 case SERVER_DISCONNECTED -> ConnectionOutcome.SERVER_DISCONNECTED;
             };
             if (!outcome.isSuccessful()) {
-                logger.warn("Connection to server {} completed with status {}", serverName, status);
+                logger.warn("Connection to server {} completed with status {}: {}",
+                        serverName, status, describeReason(result));
             }
             return outcome;
         } catch (RuntimeException classificationError) {
             logger.error("Could not classify connection result for server {}",
                     serverName, classificationError);
             return ConnectionOutcome.CONNECTION_FAILED;
+        }
+    }
+
+    /** The backend's disconnect reason as one bounded line of plain text, for the operator log only. */
+    static String describeReason(ConnectionRequestBuilder.Result result) {
+        Optional<Component> reason;
+        try {
+            reason = result.getReasonComponent();
+        } catch (RuntimeException error) {
+            return "reason unavailable";
+        }
+        if (reason == null || reason.isEmpty()) {
+            return "no reason given";
+        }
+        StringBuilder flattened = new StringBuilder();
+        appendPlainText(reason.get(), flattened, 0);
+        String text = flattened.toString().replaceAll("\\p{Cntrl}+", " ").strip();
+        if (text.isEmpty()) {
+            return "no reason given";
+        }
+        return text.length() > MAX_LOGGED_REASON_LENGTH
+                ? text.substring(0, MAX_LOGGED_REASON_LENGTH) + "…"
+                : text;
+    }
+
+    /**
+     * Flattens a component without Adventure's serializers, whose versions differ between the
+     * supported Velocity lines. A translatable reason contributes its key.
+     */
+    private static void appendPlainText(Component component, StringBuilder out, int depth) {
+        if (depth > 16 || out.length() > MAX_LOGGED_REASON_LENGTH) {
+            return;
+        }
+        if (component instanceof TextComponent text) {
+            out.append(text.content());
+        } else if (component instanceof TranslatableComponent translatable) {
+            out.append(translatable.key());
+        }
+        for (Component child : component.children()) {
+            appendPlainText(child, out, depth + 1);
         }
     }
 
@@ -153,9 +253,14 @@ final class WaiterConnector {
                     AutoStopperMessages.lifecycleSucceeded(serverName, elapsed(waiter)), false);
         } else if (outcome != ConnectionOutcome.PLAYER_DISCONNECTED
                 && outcome != ConnectionOutcome.PROXY_SHUTDOWN) {
+            // A player whose first connection failed has no server to read chat on, so a failure
+            // that leaves them nowhere disconnects them with the message instead. An in-progress
+            // result means Velocity is still connecting them elsewhere, so it only informs.
+            boolean disconnectInitial = outcome != ConnectionOutcome.CONNECTION_IN_PROGRESS;
             waiter.queueStage(ConnectionLifecycleStage.FAILED,
                     AutoStopperMessages.lifecycleFailed(
-                            LifecycleMessages.connectionFailure(serverName, outcome), elapsed(waiter)), false);
+                            LifecycleMessages.connectionFailure(serverName, outcome), elapsed(waiter)),
+                    disconnectInitial);
         }
         waiter.complete(outcome);
         drainNotifications(waiter);

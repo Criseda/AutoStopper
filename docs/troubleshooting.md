@@ -143,6 +143,12 @@ container again and reports the stop as successful when it has already stopped.
   the next inactivity scan (at most one minute) or the next refused connection attempt checks Docker
   and marks the server stopped, so the following player connection starts it again. A refusal while
   the container is still running, such as a whitelist or ban kick, does not change its state.
+- A backend that has just passed readiness can still drop a login while it finishes booting. When
+  the backend refuses a player in the connection made right after a startup, AutoStopper retries
+  that player once after one second. Refusals of a server that was already ready are not retried.
+- A player who joined the proxy straight into a monitored server has no server to show chat on yet.
+  If their connection fails, AutoStopper disconnects them with the failure message instead of
+  leaving them connected with no server.
 
 ## Manual lifecycle commands and holds
 
@@ -273,8 +279,9 @@ became ready, AutoStopper marks the server failed so `/autostopper status` shows
 
 The backend accepted the connection and then disconnected the player, for example a whitelist, ban,
 version mismatch, or a backend that stopped outside AutoStopper. Check the backend log for the kick
-reason. If no player has connected since the backend became ready, AutoStopper marks the server
-failed. When a backend that served players before refuses a connection, AutoStopper checks Docker
+reason; the proxy log's `completed with status SERVER_DISCONNECTED` warning also carries the
+reason Velocity received. A refusal straight after startup is retried once before it counts. If no
+player has connected since the backend became ready, AutoStopper marks the server failed. When a backend that served players before refuses a connection, AutoStopper checks Docker
 and marks the server stopped if the container is no longer running; see
 [Connection behavior](#connection-behavior).
 
