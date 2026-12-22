@@ -61,7 +61,7 @@
     ],
     "minecraftVersionRange": [
       "1.7.2",
-      "26.2"
+      "26.4.1"
     ],
     "environment": "server_only"
   },

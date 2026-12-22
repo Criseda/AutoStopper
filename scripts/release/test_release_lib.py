@@ -162,7 +162,7 @@ class FakeHttpClient:
                 "version_number": "2.0.0",
                 "changelog": self.modrinth_notes,
                 "dependencies": [],
-                "game_versions": list(expand_minecraft_range("1.7.2", "26.2")),
+                "game_versions": list(expand_minecraft_range("1.7.2", "26.4.1")),
                 "version_type": "release",
                 "loaders": ["velocity"],
                 "featured": True,
@@ -229,7 +229,7 @@ def candidate(directory: Path) -> dict:
             "modrinth": {
                 "projectId": "PG4gqnzX",
                 "loaders": ["velocity"],
-                "gameVersions": list(expand_minecraft_range("1.7.2", "26.2")),
+                "gameVersions": list(expand_minecraft_range("1.7.2", "26.4.1")),
                 "environment": "server_only",
             }
         },
@@ -374,16 +374,16 @@ class SocketProxyPinTest(unittest.TestCase):
 class MinecraftRangeTest(unittest.TestCase):
     def test_full_range_includes_every_catalogue_release(self) -> None:
         self.assertEqual(
-            MINECRAFT_RELEASE_VERSIONS, expand_minecraft_range("1.7.2", "26.2")
+            MINECRAFT_RELEASE_VERSIONS, expand_minecraft_range("1.7.2", "26.4.1")
         )
-        self.assertEqual(83, len(MINECRAFT_RELEASE_VERSIONS))
+        self.assertEqual(86, len(MINECRAFT_RELEASE_VERSIONS))
         self.assertEqual("1.7.2", MINECRAFT_RELEASE_VERSIONS[0])
-        self.assertEqual("26.2", MINECRAFT_RELEASE_VERSIONS[-1])
+        self.assertEqual("26.4.1", MINECRAFT_RELEASE_VERSIONS[-1])
 
     def test_expands_inclusive_subrange_from_catalogue_order(self) -> None:
-        expanded = expand_minecraft_range("1.21.4", "26.2")
+        expanded = expand_minecraft_range("1.21.4", "26.4.1")
         self.assertEqual("1.21.4", expanded[0])
-        self.assertEqual("26.2", expanded[-1])
+        self.assertEqual("26.4.1", expanded[-1])
         self.assertEqual(
             MINECRAFT_RELEASE_VERSIONS[
                 MINECRAFT_RELEASE_VERSIONS.index("1.21.4") :
@@ -393,19 +393,19 @@ class MinecraftRangeTest(unittest.TestCase):
 
     def test_rejects_endpoint_missing_from_catalogue(self) -> None:
         with self.assertRaisesRegex(ReleaseError, "not in the known release catalogue"):
-            expand_minecraft_range("1.6.4", "26.2")
+            expand_minecraft_range("1.6.4", "26.4.1")
         with self.assertRaisesRegex(ReleaseError, "not in the known release catalogue"):
-            expand_minecraft_range("1.7.2", "26.3")
+            expand_minecraft_range("1.7.2", "26.5")
 
     def test_rejects_reversed_range(self) -> None:
         with self.assertRaisesRegex(ReleaseError, "sorts after"):
-            expand_minecraft_range("26.2", "1.7.2")
+            expand_minecraft_range("26.4.1", "1.7.2")
 
     def test_repository_metadata_range_expands_to_published_2_0_0_list(self) -> None:
         repository = Path(__file__).resolve().parents[2]
         metadata = load_metadata(repository)
         minecraft_range = metadata["modrinth"]["minecraftVersionRange"]
-        self.assertEqual(["1.7.2", "26.2"], minecraft_range)
+        self.assertEqual(["1.7.2", "26.4.1"], minecraft_range)
         self.assertEqual(
             MINECRAFT_RELEASE_VERSIONS, expand_minecraft_range(*minecraft_range)
         )
@@ -840,7 +840,7 @@ class CandidatePreparationTest(unittest.TestCase):
             self.assertEqual(prepared, verified)
             self.assertEqual(source.read_bytes(), (output / source.name).read_bytes())
             self.assertEqual(
-                list(expand_minecraft_range("1.7.2", "26.2")),
+                list(expand_minecraft_range("1.7.2", "26.4.1")),
                 prepared["compatibility"]["modrinth"]["gameVersions"],
             )
 

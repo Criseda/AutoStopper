@@ -35,7 +35,7 @@ services:
       VELOCITY_BUILD_ID: "615"
       REPLACE_ENV_VARIABLES: "true"
       # Installs AutoStopper from Modrinth at startup, pinned to one release. The
-      # Minecraft version only selects the download; any version from 1.7.2 to 26.2
+      # Minecraft version only selects the download; any version from 1.7.2 to 26.4.1
       # works and it does not have to match your backends. Remove both lines to
       # install the JAR manually instead (see the README).
       MODRINTH_PROJECTS: "autostopper:3.0.1"

@@ -91,9 +91,9 @@ Velocity 4.x requires at least Java 25, so do not run the stable or preview buil
 Velocity 4.4.2 is currently supplied by PaperMC as a snapshot and is validated only as preview, not
 as a production baseline. The release-candidate stack is tested with Purpur 1.21.4; backend Java
 is independent of the proxy JVM. AutoStopper observes Velocity API events and a generic Minecraft
-status request rather than backend-specific APIs, so it is compatible with Minecraft Java Edition
-1.7.2 through 26.2 when used through a supported Velocity runtime; only the listed backend is
-directly exercised. Other Velocity, Java, proxy-image, and backend combinations are not part of the
+status request rather than backend-specific APIs, so it supports every Minecraft Java Edition version
+that the Velocity runtime you use supports: 1.7.2 through 26.4.1 on Velocity 4.4.1, less on older
+lines. Only the listed backend is directly exercised. Other Velocity, Java, proxy-image, and backend combinations are not part of the
 tested matrix.
 
 ### Compatibility canary
@@ -146,7 +146,7 @@ services:
       VELOCITY_VERSION: "4.4.1"
       VELOCITY_BUILD_ID: "1"
       # Installs AutoStopper from Modrinth at startup. MINECRAFT_VERSION only
-      # selects the download (any version from 1.7.2 to 26.2 works).
+      # selects the download (any version from 1.7.2 to 26.4.1 works).
       MODRINTH_PROJECTS: "autostopper:3.0.1"
       MINECRAFT_VERSION: "1.21.4"
     ports:

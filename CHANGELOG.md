@@ -11,6 +11,8 @@ All notable AutoStopper changes are documented here.
 - Velocity 4.3.1 (build 45) and 4.4.1 (build 1) are now tested stable runtimes. 4.4.1 replaces 4.2.0
   as the recommended line and the stable example, because PaperMC no longer supports Velocity 4.0
   through 4.3. The preview line now validates 4.4.2-SNAPSHOT (build 2) (#195).
+- The supported Minecraft range now ends at 26.4.1 instead of 26.2, matching Velocity 4.4.1. Minecraft
+  support follows the Velocity version you run, so 26.4.1 needs Velocity 4.4.1 (#195).
 - The canonical build now uses the checksummed Maven 3.10.2 Wrapper (#191).
 - When the backend refuses a player in the connection made right after startup, AutoStopper retries
   that player once after one second instead of failing straight away (#192).

@@ -123,7 +123,7 @@ Both public note texts are derived from exactly one dated `## [X.Y.Z]` section i
 The Modrinth game-version list is likewise derived rather than hand-curated: `prepare-candidate`
 expands the `minecraftVersionRange` endpoints from `release/release-metadata.json` against the
 release catalogue in `scripts/release/release_lib.py` into every release in between (currently
-Java Edition 1.7.2 through 26.2), and records the exact expanded list in the candidate manifest.
+Java Edition 1.7.2 through 26.4.1), and records the exact expanded list in the candidate manifest.
 Publication rejects a range whose endpoint is unknown or reversed, so a release cannot silently
 publish an empty, partial, or mistyped selector.
 

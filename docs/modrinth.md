@@ -69,7 +69,7 @@ services:
       VELOCITY_BUILD_ID: "1"
       # Installs the latest AutoStopper release at startup. Write
       # autostopper:<version> to pin one. MINECRAFT_VERSION only selects the
-      # download (any version from 1.7.2 to 26.2 works).
+      # download (any version from 1.7.2 to 26.4.1 works).
       MODRINTH_PROJECTS: "autostopper"
       MINECRAFT_VERSION: "1.21.4"
     ports:
@@ -192,8 +192,8 @@ from one row together.
 Velocity 4 needs Java 25. The preview line tracks a PaperMC snapshot and is not a production
 baseline. The full release candidate runs against a real Purpur 1.21.4 backend with actual protocol
 clients, simultaneous joins, idle stop, restart, never-ready servers and failed-stop retry. Minecraft
-versions 1.7.2 through 26.2 are listed because AutoStopper uses only Velocity events and a generic
-status request, but only that backend is exercised directly.
+versions 1.7.2 through 26.4.1 are listed because Velocity 4.4.1 supports them and AutoStopper uses
+only Velocity events and a generic status request, but only that backend is exercised directly.
 
 ## Help and docs
 
