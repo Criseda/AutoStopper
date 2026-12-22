@@ -3,7 +3,7 @@
 AutoStopper publishes one release artifact through the protected
 [`Validated release`](../.github/workflows/release.yml) workflow. The workflow rebuilds the tagged
 commit once, runs deterministic CI, dependency review, and the live Docker/Minecraft gate on the
-pinned stable Velocity 4.2.0 line against that JAR, then sends the preserved byte sequence to
+pinned stable Velocity 4.4.1 line against that JAR, then sends the preserved byte sequence to
 GitHub Releases and Modrinth. A release is not complete until both public downloads have been
 re-read and verified against the candidate.
 
@@ -123,7 +123,7 @@ Both public note texts are derived from exactly one dated `## [X.Y.Z]` section i
 The Modrinth game-version list is likewise derived rather than hand-curated: `prepare-candidate`
 expands the `minecraftVersionRange` endpoints from `release/release-metadata.json` against the
 release catalogue in `scripts/release/release_lib.py` into every release in between (currently
-Java Edition 1.7.2 through 26.2), and records the exact expanded list in the candidate manifest.
+Java Edition 1.7.2 through 26.4.1), and records the exact expanded list in the candidate manifest.
 Publication rejects a range whose endpoint is unknown or reversed, so a release cannot silently
 publish an empty, partial, or mistyped selector.
 

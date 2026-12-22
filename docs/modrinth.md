@@ -34,7 +34,7 @@ playing on.
 
 ## Quick start
 
-You need a Linux host with Docker Engine and Docker Compose v2. This sets up Velocity 4.2 on
+You need a Linux host with Docker Engine and Docker Compose v2. This sets up Velocity 4.4 on
 Java 25 with one Minecraft server that AutoStopper puts to sleep and wakes. There is nothing to
 download by hand: the proxy installs AutoStopper from Modrinth.
 
@@ -65,11 +65,11 @@ services:
     image: itzg/mc-proxy:2026.8.0-java25
     environment:
       TYPE: "VELOCITY"
-      VELOCITY_VERSION: "4.2.0"
-      VELOCITY_BUILD_ID: "30"
+      VELOCITY_VERSION: "4.4.1"
+      VELOCITY_BUILD_ID: "1"
       # Installs the latest AutoStopper release at startup. Write
       # autostopper:<version> to pin one. MINECRAFT_VERSION only selects the
-      # download (any version from 1.7.2 to 26.2 works).
+      # download (any version from 1.7.2 to 26.4.1 works).
       MODRINTH_PROJECTS: "autostopper"
       MINECRAFT_VERSION: "1.21.4"
     ports:
@@ -176,7 +176,7 @@ Every value is configurable and validated as one atomic snapshot. See the
 
 ## Tested support
 
-One Java 21 JAR is tested on five complete runtime lines. Keep the proxy image and Velocity build
+One Java 21 JAR is tested on seven complete runtime lines. Keep the proxy image and Velocity build
 from one row together.
 
 | Line | Proxy image | Java | Velocity |
@@ -184,14 +184,16 @@ from one row together.
 | Legacy (minimum) | `itzg/mc-proxy:2026.8.0-java21` | 21 | 3.5.1 build 615 |
 | Stable 4.0 (production) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.0.0 build 6 |
 | Stable 4.1 (production) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.1.0 build 22 |
-| Stable 4.2 (recommended) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.2.0 build 30 |
-| Preview (snapshot) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.2.1-SNAPSHOT build 41 |
+| Stable 4.2 (production) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.2.0 build 30 |
+| Stable 4.3 (production) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.3.1 build 45 |
+| Stable 4.4 (recommended) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.4.1 build 1 |
+| Preview (snapshot) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.4.2-SNAPSHOT build 2 |
 
 Velocity 4 needs Java 25. The preview line tracks a PaperMC snapshot and is not a production
 baseline. The full release candidate runs against a real Purpur 1.21.4 backend with actual protocol
 clients, simultaneous joins, idle stop, restart, never-ready servers and failed-stop retry. Minecraft
-versions 1.7.2 through 26.2 are listed because AutoStopper uses only Velocity events and a generic
-status request, but only that backend is exercised directly.
+versions 1.7.2 through 26.4.1 are listed because Velocity 4.4.1 supports them and AutoStopper uses
+only Velocity events and a generic status request, but only that backend is exercised directly.
 
 ## Help and docs
 

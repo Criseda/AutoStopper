@@ -162,7 +162,7 @@ jobs:
       matrix:
         # Pull requests run the floor, the recommended stable line, and the preview
         # snapshot. The release gate (full-matrix) adds the older stable lines.
-        profile: ${{ fromJSON(inputs.full-matrix && '["legacy","stable-4.0","stable-4.1","stable","preview"]' || '["legacy","stable","preview"]') }}
+        profile: ${{ fromJSON(inputs.full-matrix && '["legacy","stable-4.0","stable-4.1","stable-4.2","stable-4.3","stable","preview"]' || '["legacy","stable","preview"]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -38,6 +38,8 @@ REQUIRED_RELEASE_JOBS = {
     "Release / required deterministic CI / Velocity legacy / packaged runtime",
     "Release / required deterministic CI / Velocity stable-4.0 / packaged runtime",
     "Release / required deterministic CI / Velocity stable-4.1 / packaged runtime",
+    "Release / required deterministic CI / Velocity stable-4.2 / packaged runtime",
+    "Release / required deterministic CI / Velocity stable-4.3 / packaged runtime",
     "Release / required deterministic CI / Velocity stable / packaged runtime",
     "Release / required deterministic CI / Velocity preview / packaged runtime",
     "Release / exact Docker Minecraft candidate / Release candidate / Docker Minecraft E2E",
@@ -99,7 +101,7 @@ MINECRAFT_RELEASE_VERSIONS: tuple[str, ...] = (
     "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.5", "1.20.6",
     "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6",
     "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.1.1",
-    "26.1.2", "26.2",
+    "26.1.2", "26.2", "26.3", "26.4", "26.4.1",
 )
 """Ordered release catalogue of supported Minecraft Java Edition versions.
 
@@ -241,9 +243,9 @@ def validate_source(repository: Path, version: str, previous_tag: str) -> str:
     if modrinth.get("loaders") != ["velocity"]:
         raise ReleaseError("Modrinth loader metadata must be exactly Velocity")
     minecraft_range = modrinth.get("minecraftVersionRange")
-    if minecraft_range != ["1.7.2", "26.2"]:
+    if minecraft_range != ["1.7.2", "26.4.1"]:
         raise ReleaseError(
-            "Modrinth minecraft-version range must be the supported Velocity range 1.7.2 to 26.2"
+            "Modrinth minecraft-version range must be the supported Velocity range 1.7.2 to 26.4.1"
         )
     expand_minecraft_range(*minecraft_range)
     if modrinth.get("environment") != "server_only":
@@ -273,17 +275,31 @@ def validate_source(repository: Path, version: str, previous_tag: str) -> str:
             "image": "itzg/mc-proxy:2026.8.0-java25",
         },
         {
-            "line": "stable",
+            "line": "stable-4.2",
             "java": 25,
             "version": "4.2.0",
             "build": "30",
             "image": "itzg/mc-proxy:2026.8.0-java25",
         },
         {
+            "line": "stable-4.3",
+            "java": 25,
+            "version": "4.3.1",
+            "build": "45",
+            "image": "itzg/mc-proxy:2026.8.0-java25",
+        },
+        {
+            "line": "stable",
+            "java": 25,
+            "version": "4.4.1",
+            "build": "1",
+            "image": "itzg/mc-proxy:2026.8.0-java25",
+        },
+        {
             "line": "preview",
             "java": 25,
-            "version": "4.2.1-SNAPSHOT",
-            "build": "41",
+            "version": "4.4.2-SNAPSHOT",
+            "build": "2",
             "image": "itzg/mc-proxy:2026.8.0-java25",
         },
     ]
@@ -293,7 +309,7 @@ def validate_source(repository: Path, version: str, previous_tag: str) -> str:
         )
     expected_release_candidate = {
         "velocityImage": "itzg/mc-proxy:2026.8.0-java25",
-        "velocityVersion": "4.2.0-30",
+        "velocityVersion": "4.4.1-1",
         "backendImage": "itzg/minecraft-server:java21",
         "minecraftVersion": "1.21.4",
         "purpurBuild": "2416",

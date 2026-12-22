@@ -12,7 +12,7 @@
   <a href="https://github.com/Criseda/AutoStopper/actions/workflows/ci.yml"><img alt="Deterministic CI" src="https://github.com/Criseda/AutoStopper/actions/workflows/ci.yml/badge.svg?branch=master"></a>
   <a href="https://github.com/Criseda/AutoStopper/actions/workflows/release-candidate-e2e.yml"><img alt="Release candidate E2E" src="https://github.com/Criseda/AutoStopper/actions/workflows/release-candidate-e2e.yml/badge.svg?branch=master"></a>
   <a href="#supported-runtimes"><img alt="Java 21 bytecode" src="https://img.shields.io/badge/Java-21%20bytecode-ED8B00?logo=openjdk&amp;logoColor=white"></a>
-  <a href="#supported-runtimes"><img alt="Velocity 3.5.1, 4.0, 4.1, and 4.2" src="https://img.shields.io/badge/Velocity-3.5.1%20%7C%204.0%20%7C%204.1%20%7C%204.2-5865F2"></a>
+  <a href="#supported-runtimes"><img alt="Velocity 3.5.1 and 4.0 through 4.4" src="https://img.shields.io/badge/Velocity-3.5.1%20%7C%204.0%E2%80%934.4-5865F2"></a>
   <a href="https://modrinth.com/plugin/autostopper"><img alt="Modrinth downloads" src="https://img.shields.io/modrinth/dt/PG4gqnzX?logo=modrinth&amp;label=downloads"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/Criseda/AutoStopper"></a>
 </p>
@@ -37,7 +37,7 @@ readiness, simultaneous players share one lifecycle operation, and all Docker wo
 Velocity's event and command workers.
 
 > [!IMPORTANT]
-> These instructions describe **AutoStopper 3.0.0**. Install only from the project's Modrinth or
+> These instructions describe **AutoStopper 3.0.1**. Install only from the project's Modrinth or
 > GitHub release pages; the examples install the pinned release from Modrinth, and a manually
 > downloaded JAR should be checked against its published SHA-256 checksum. Users of 2.3.x should
 > read the [2.3.x to 3.0.0 migration guide](docs/migration-2.3-to-3.0.0.md), which removes the Docker
@@ -72,25 +72,28 @@ privately, see [SECURITY.md](SECURITY.md).
 ## Supported runtimes
 
 AutoStopper is one Java 21 bytecode JAR compiled against Velocity API 3.5.1. The same packaged JAR
-is tested on the five runtime lines below (pull requests run Legacy, Stable 4.2, and Preview;
-the release gate runs all five); keep each proxy image and Velocity build together.
+is tested on the seven runtime lines below (pull requests run Legacy, Stable 4.4, and Preview;
+the release gate runs all seven); keep each proxy image and Velocity build together.
 
 | Support line | Role | Proxy image | Proxy JVM | Velocity runtime | Example |
 |---|---|---:|---:|---|---|
 | Legacy | Minimum supported | `itzg/mc-proxy:2026.8.0-java21` | 21 | `3.5.1`, build `615` | [`examples/velocity-legacy`](examples/velocity-legacy/) |
-| Stable 4.0 | Production | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.0.0`, build `6` | [`examples/velocity-stable`](examples/velocity-stable/) (pins 4.2.0) |
-| Stable 4.1 | Production | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.1.0`, build `22` | [`examples/velocity-stable`](examples/velocity-stable/) (pins 4.2.0) |
-| Stable 4.2 | Production (recommended) | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.2.0`, build `30` | [`examples/velocity-stable`](examples/velocity-stable/) |
-| Preview | Snapshot validation | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.2.1-SNAPSHOT`, build `41` | [`examples/velocity-preview`](examples/velocity-preview/) |
+| Stable 4.0 | Production | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.0.0`, build `6` | [`examples/velocity-stable`](examples/velocity-stable/) (pins 4.4.1) |
+| Stable 4.1 | Production | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.1.0`, build `22` | [`examples/velocity-stable`](examples/velocity-stable/) (pins 4.4.1) |
+| Stable 4.2 | Production | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.2.0`, build `30` | [`examples/velocity-stable`](examples/velocity-stable/) (pins 4.4.1) |
+| Stable 4.3 | Production | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.3.1`, build `45` | [`examples/velocity-stable`](examples/velocity-stable/) (pins 4.4.1) |
+| Stable 4.4 | Production (recommended) | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.4.1`, build `1` | [`examples/velocity-stable`](examples/velocity-stable/) |
+| Preview | Snapshot validation | `itzg/mc-proxy:2026.8.0-java25` | 25 | `4.4.2-SNAPSHOT`, build `2` | [`examples/velocity-preview`](examples/velocity-preview/) |
 
-The legacy line is the tested minimum; the stable lines (4.0, 4.1, and 4.2) are production runtimes, with 4.2 recommended.
+The legacy line is the tested minimum; the stable lines (4.0 through 4.4) are production runtimes, with 4.4 recommended.
+PaperMC no longer supports Velocity 4.0 through 4.3, so use 4.4 for new installations.
 Velocity 4.x requires at least Java 25, so do not run the stable or preview builds on Java 21.
-Velocity 4.2.1 is currently supplied by PaperMC as a snapshot and is validated only as preview, not
+Velocity 4.4.2 is currently supplied by PaperMC as a snapshot and is validated only as preview, not
 as a production baseline. The release-candidate stack is tested with Purpur 1.21.4; backend Java
 is independent of the proxy JVM. AutoStopper observes Velocity API events and a generic Minecraft
-status request rather than backend-specific APIs, so it is compatible with Minecraft Java Edition
-1.7.2 through 26.2 when used through a supported Velocity runtime; only the listed backend is
-directly exercised. Other Velocity, Java, proxy-image, and backend combinations are not part of the
+status request rather than backend-specific APIs, so it supports every Minecraft Java Edition version
+that the Velocity runtime you use supports: 1.7.2 through 26.4.1 on Velocity 4.4.1, less on older
+lines. Only the listed backend is directly exercised. Other Velocity, Java, proxy-image, and backend combinations are not part of the
 tested matrix.
 
 ### Compatibility canary
@@ -107,7 +110,7 @@ rewrites an existing one.
 ## Installation
 
 You need a Linux host with Docker Engine and Docker Compose v2. The steps below set up the
-recommended stable line: Velocity 4.2.0 on Java 25, with one Minecraft server that AutoStopper puts
+recommended stable line: Velocity 4.4.1 on Java 25, with one Minecraft server that AutoStopper puts
 to sleep and wakes. They need no custom entrypoint, no host-specific values, and nothing to
 download by hand.
 
@@ -140,11 +143,11 @@ services:
     image: itzg/mc-proxy:2026.8.0-java25
     environment:
       TYPE: "VELOCITY"
-      VELOCITY_VERSION: "4.2.0"
-      VELOCITY_BUILD_ID: "30"
+      VELOCITY_VERSION: "4.4.1"
+      VELOCITY_BUILD_ID: "1"
       # Installs AutoStopper from Modrinth at startup. MINECRAFT_VERSION only
-      # selects the download (any version from 1.7.2 to 26.2 works).
-      MODRINTH_PROJECTS: "autostopper:3.0.0"
+      # selects the download (any version from 1.7.2 to 26.4.1 works).
+      MODRINTH_PROJECTS: "autostopper:3.0.1"
       MINECRAFT_VERSION: "1.21.4"
     ports:
       - "25565:25577"
