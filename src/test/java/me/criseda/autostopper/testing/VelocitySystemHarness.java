@@ -88,7 +88,7 @@ public final class VelocitySystemHarness {
                             + "velocity-4.1.0-22.jar"),
                     "bff15036c6a43f0db66600ee405407aa71e95fbf05d692e35e8ab364c7c9083d"),
             new RuntimeProfile(
-                    "stable",
+                    "stable-4.2",
                     "Java 25",
                     "eclipse-temurin:25-jre",
                     "Velocity 4.2.0 build 30",
@@ -97,14 +97,32 @@ public final class VelocitySystemHarness {
                             + "velocity-4.2.0-30.jar"),
                     "35a5596a5468a035d8a32c8de5ebb0dc6b8d8f0cc3ff5169d514aca762af8aa8"),
             new RuntimeProfile(
+                    "stable-4.3",
+                    "Java 25",
+                    "eclipse-temurin:25-jre",
+                    "Velocity 4.3.1 build 45",
+                    URI.create("https://fill-data.papermc.io/v1/objects/"
+                            + "0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75/"
+                            + "velocity-4.3.1-45.jar"),
+                    "0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75"),
+            new RuntimeProfile(
+                    "stable",
+                    "Java 25",
+                    "eclipse-temurin:25-jre",
+                    "Velocity 4.4.1 build 1",
+                    URI.create("https://fill-data.papermc.io/v1/objects/"
+                            + "b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78/"
+                            + "velocity-4.4.1-1.jar"),
+                    "b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78"),
+            new RuntimeProfile(
                     "preview",
                     "Java 25",
                     "eclipse-temurin:25-jre",
-                    "Velocity 4.2.1-SNAPSHOT build 41",
+                    "Velocity 4.4.2-SNAPSHOT build 2",
                     URI.create("https://fill-data.papermc.io/v1/objects/"
-                            + "aab3cc7e60ee758ea8cfff3cb0ab88e92aececfd0025061c90f00d6aa9f1aa1e/"
-                            + "velocity-4.2.1-SNAPSHOT-41.jar"),
-                    "aab3cc7e60ee758ea8cfff3cb0ab88e92aececfd0025061c90f00d6aa9f1aa1e"));
+                            + "082c594ad7a4676902327232e36932097a43671703fd5f34e1e19c539d457c86/"
+                            + "velocity-4.4.2-SNAPSHOT-2.jar"),
+                    "082c594ad7a4676902327232e36932097a43671703fd5f34e1e19c539d457c86"));
 
     private final Path pluginArtifact;
     private final Path outputDirectory;

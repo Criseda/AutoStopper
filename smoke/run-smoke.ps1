@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("legacy", "stable-4.0", "stable-4.1", "stable", "preview", "all")]
+    [ValidateSet("legacy", "stable-4.0", "stable-4.1", "stable-4.2", "stable-4.3", "stable", "preview", "all")]
     [string]$Profile = "all"
 )
 

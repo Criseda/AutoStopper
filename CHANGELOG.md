@@ -4,8 +4,13 @@ All notable AutoStopper changes are documented here.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-22
+
 ### Changed
 
+- Velocity 4.3.1 (build 45) and 4.4.1 (build 1) are now tested stable runtimes. 4.4.1 replaces 4.2.0
+  as the recommended line and the stable example, because PaperMC no longer supports Velocity 4.0
+  through 4.3. The preview line now validates 4.4.2-SNAPSHOT (build 2) (#195).
 - The canonical build now uses the checksummed Maven 3.10.2 Wrapper (#191).
 - When the backend refuses a player in the connection made right after startup, AutoStopper retries
   that player once after one second instead of failing straight away (#192).
@@ -300,6 +305,7 @@ mappings, pinned examples, and Docker security boundary all require operator rev
 
 - Last 1.x migration source and prototype release tag.
 
+[3.0.1]: https://github.com/Criseda/AutoStopper/compare/3.0.0...3.0.1
 [3.0.0]: https://github.com/Criseda/AutoStopper/compare/2.3.2...3.0.0
 [2.3.2]: https://github.com/Criseda/AutoStopper/compare/2.3.1...2.3.2
 [2.3.1]: https://github.com/Criseda/AutoStopper/compare/2.3.0...2.3.1

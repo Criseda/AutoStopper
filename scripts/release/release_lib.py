@@ -38,6 +38,8 @@ REQUIRED_RELEASE_JOBS = {
     "Release / required deterministic CI / Velocity legacy / packaged runtime",
     "Release / required deterministic CI / Velocity stable-4.0 / packaged runtime",
     "Release / required deterministic CI / Velocity stable-4.1 / packaged runtime",
+    "Release / required deterministic CI / Velocity stable-4.2 / packaged runtime",
+    "Release / required deterministic CI / Velocity stable-4.3 / packaged runtime",
     "Release / required deterministic CI / Velocity stable / packaged runtime",
     "Release / required deterministic CI / Velocity preview / packaged runtime",
     "Release / exact Docker Minecraft candidate / Release candidate / Docker Minecraft E2E",
@@ -273,17 +275,31 @@ def validate_source(repository: Path, version: str, previous_tag: str) -> str:
             "image": "itzg/mc-proxy:2026.8.0-java25",
         },
         {
-            "line": "stable",
+            "line": "stable-4.2",
             "java": 25,
             "version": "4.2.0",
             "build": "30",
             "image": "itzg/mc-proxy:2026.8.0-java25",
         },
         {
+            "line": "stable-4.3",
+            "java": 25,
+            "version": "4.3.1",
+            "build": "45",
+            "image": "itzg/mc-proxy:2026.8.0-java25",
+        },
+        {
+            "line": "stable",
+            "java": 25,
+            "version": "4.4.1",
+            "build": "1",
+            "image": "itzg/mc-proxy:2026.8.0-java25",
+        },
+        {
             "line": "preview",
             "java": 25,
-            "version": "4.2.1-SNAPSHOT",
-            "build": "41",
+            "version": "4.4.2-SNAPSHOT",
+            "build": "2",
             "image": "itzg/mc-proxy:2026.8.0-java25",
         },
     ]
@@ -293,7 +309,7 @@ def validate_source(repository: Path, version: str, previous_tag: str) -> str:
         )
     expected_release_candidate = {
         "velocityImage": "itzg/mc-proxy:2026.8.0-java25",
-        "velocityVersion": "4.2.0-30",
+        "velocityVersion": "4.4.1-1",
         "backendImage": "itzg/minecraft-server:java21",
         "minecraftVersion": "1.21.4",
         "purpurBuild": "2416",
