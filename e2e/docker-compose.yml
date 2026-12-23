@@ -51,8 +51,8 @@ services:
       - minecraft
       - autostopper-internal
 
-  # The socket proxy from the examples, with the same image and allowlist. The only
-  # difference: it talks to the test-only relay below instead of the host socket.
+  # The socket proxy from the examples, with the same image and an allowlist
+  # pinned to the backend in the same way. The only difference: it talks to the test-only relay below instead of the host socket.
   autostopper-docker:
     image: ${E2E_SOCKET_PROXY_IMAGE:?set E2E_SOCKET_PROXY_IMAGE}
     container_name: ${E2E_SOCKET_PROXY_CONTAINER:?set E2E_SOCKET_PROXY_CONTAINER}
@@ -63,8 +63,8 @@ services:
     command:
       - -listenip=0.0.0.0
       - -allowfrom=velocity
-      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/[a-zA-Z0-9_.-]+/json)$
-      - -allowPOST=^(/v[0-9.]+)?/containers/[a-zA-Z0-9_.-]+/(start|stop)$
+      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/(${E2E_BACKEND_CONTAINER})/json)$
+      - -allowPOST=^(/v[0-9.]+)?/containers/(${E2E_BACKEND_CONTAINER})/(start|stop)$
       - -socketpath=/run/autostopper-e2e/docker.sock
     volumes:
       - docker-api-relay:/run/autostopper-e2e:ro

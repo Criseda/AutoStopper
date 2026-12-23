@@ -117,7 +117,7 @@ AutoStopper runs inside a live Velocity proxy, so runtime behavior has hard safe
   exactly-once future completion.
 - Keep configuration changes atomic: a malformed or invalid reload is rejected in full and the
   previous snapshot remains active.
-- Sanitize player-facing diagnostics. Raw Docker stderr belongs only in operator logs, never in
+- Sanitize player-facing diagnostics. Raw Docker error output belongs only in operator logs, never in
   messages sent to players.
 
 See [`docs/security.md`](docs/security.md) for the Docker socket trust boundary that applies to
@@ -161,8 +161,9 @@ smoke pins, or changelog when their contracts change.
 ## Releases, version ownership, and tags
 
 The release maintainer owns each coordinated version change. Prepare it in a short-lived
-`chore/<issue>-prepare-<version>` branch and update the POM, Velocity plugin descriptor, changelog,
-and other public version metadata together in one pull request.
+`chore/<issue>-prepare-<version>` branch and update the POM, changelog, and other public version
+metadata together in one pull request; [`docs/releasing.md`](docs/releasing.md#normal-release) lists
+them. The Velocity plugin descriptor takes its version from the POM.
 
 After that pull request merges, create the stable release tag at the exact resulting protected
 `master` commit. The protected tag workflow reruns the required checks, builds one candidate, runs

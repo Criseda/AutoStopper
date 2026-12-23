@@ -42,7 +42,9 @@ download by hand: the proxy installs AutoStopper from Modrinth.
 
 ```yaml
 services:
-  # Lets Velocity inspect, start and stop containers, and nothing else.
+  # Lets Velocity inspect, start and stop the containers named below, and
+  # nothing else. To manage more, add their names to both allow lines,
+  # separated by |: (survival-server|creative-server)
   # It is the only service that touches the Docker socket.
   autostopper-docker:
     image: wollomatic/socket-proxy:1.13.1@sha256:3935b709275e4ec35d6ed5a5c4a1f0d01ed31eec5e7234efc3357ecd47689002
@@ -54,8 +56,8 @@ services:
     command:
       - -listenip=0.0.0.0
       - -allowfrom=velocity
-      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/[a-zA-Z0-9_.-]+/json)$
-      - -allowPOST=^(/v[0-9.]+)?/containers/[a-zA-Z0-9_.-]+/(start|stop)$
+      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/(survival-server)/json)$
+      - -allowPOST=^(/v[0-9.]+)?/containers/(survival-server)/(start|stop)$
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
@@ -83,7 +85,8 @@ services:
       - autostopper-docker
     restart: unless-stopped
 
-  # A server AutoStopper manages. Add more the same way.
+  # A server AutoStopper manages. Add more the same way, and add each
+  # container_name to the allow lines above.
   survival:
     image: itzg/minecraft-server:java21
     container_name: survival-server
@@ -143,8 +146,8 @@ it. `/autostopper status` shows every server's state. Always-on hubs stay out of
 
 > **Docker security warning.** Access to `/var/run/docker.sock` is effectively root on the Docker
 > host. The examples keep it out of Velocity: a small socket proxy holds the socket and lets
-> Velocity only inspect, start and stop containers. Velocity can still stop or start any container
-> and read container environment variables unless you pin the proxy to your backends. Prefer a
+> Velocity only inspect, start and stop the containers you name in its allowlist. Velocity can
+> still stop or start those containers and read their environment variables. Prefer a
 > dedicated host or VM, install only trusted plugins, and read the
 > [security guidance](docs/security.md) first.
 
@@ -189,7 +192,8 @@ from one row together.
 | Stable 4.4 (recommended) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.4.1 build 1 |
 | Preview (snapshot) | `itzg/mc-proxy:2026.8.0-java25` | 25 | 4.4.2-SNAPSHOT build 2 |
 
-Velocity 4 needs Java 25. The preview line tracks a PaperMC snapshot and is not a production
+PaperMC no longer supports Velocity 4.0 through 4.3, so use 4.4 for new installations. Velocity 4
+needs Java 25. The preview line tracks a PaperMC snapshot and is not a production
 baseline. The full release candidate runs against a real Purpur 1.21.4 backend with actual protocol
 clients, simultaneous joins, idle stop, restart, never-ready servers and failed-stop retry. Minecraft
 versions 1.7.2 through 26.4.1 are listed because Velocity 4.4.1 supports them and AutoStopper uses

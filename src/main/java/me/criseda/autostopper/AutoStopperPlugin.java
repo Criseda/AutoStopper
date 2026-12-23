@@ -29,6 +29,7 @@ import org.slf4j.Logger;
 import com.google.inject.Inject;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class AutoStopperPlugin {
@@ -122,7 +123,12 @@ public class AutoStopperPlugin {
 	}
 
     protected AutoStopperConfig createConfig() {
-        return new AutoStopperConfig(dataDirectory, logger, name -> server.getServer(name).isPresent());
+        return new AutoStopperConfig(dataDirectory, logger, this::registeredServerName);
+    }
+
+    /** Velocity looks servers up ignoring case; this returns the name exactly as Velocity reports it in events. */
+    private Optional<String> registeredServerName(String name) {
+        return server.getServer(name).map(registered -> registered.getServerInfo().getName());
     }
 
     protected AutoStopperExecutor createExecutor() {

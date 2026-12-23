@@ -1,5 +1,6 @@
 package me.criseda.autostopper.lifecycle;
 
+import com.velocitypowered.api.proxy.Player;
 import me.criseda.autostopper.config.ServerMapping;
 import org.slf4j.Logger;
 
@@ -8,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -201,8 +201,8 @@ final class LifecycleRuntime {
      * Allows the next pre-connect event for this player and server through without another
      * lifecycle admission, because AutoStopper itself issued the connection.
      */
-    ReconnectPermit grantReconnect(UUID playerId, String serverName) {
-        ReconnectPermit permit = new ReconnectPermit(playerId, serverName);
+    ReconnectPermit grantReconnect(Player player, String serverName) {
+        ReconnectPermit permit = new ReconnectPermit(player, serverName);
         reconnectPermits.add(permit);
         return permit;
     }
@@ -211,15 +211,15 @@ final class LifecycleRuntime {
         reconnectPermits.remove(permit);
     }
 
-    boolean consumeReconnect(UUID playerId, String serverName) {
+    boolean consumeReconnect(Player player, String serverName) {
         if (shutdown.get()) {
             return false;
         }
-        return reconnectPermits.remove(new ReconnectPermit(playerId, serverName));
+        return reconnectPermits.remove(new ReconnectPermit(player, serverName));
     }
 
-    void revokeReconnects(UUID playerId) {
-        reconnectPermits.removeIf(permit -> permit.playerId().equals(playerId));
+    void revokeReconnects(Player player) {
+        reconnectPermits.removeIf(permit -> permit.player() == player);
     }
 
     // --- Shutdown ---
@@ -265,6 +265,7 @@ final class LifecycleRuntime {
         return Duration.ofNanos(Math.max(0, nanoTime.getAsLong() - startNanos));
     }
 
-    record ReconnectPermit(UUID playerId, String serverName) {
+    /** Held by one player session, so another login under the same UUID can neither use nor revoke it. */
+    record ReconnectPermit(Player player, String serverName) {
     }
 }

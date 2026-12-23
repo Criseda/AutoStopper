@@ -119,7 +119,8 @@ public final class ActivityTracker {
             return CompletableFuture.completedFuture(null);
         }
 
-        CompletableFuture<Void> scan = executor.supply(() -> {
+        // The scan stops idle servers itself, one after another, so it can run for several grace periods.
+        CompletableFuture<Void> scan = executor.supplyStopWork(() -> {
             runInactivityCheck();
             return null;
         });

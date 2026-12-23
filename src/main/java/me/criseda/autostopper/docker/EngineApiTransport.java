@@ -1,6 +1,7 @@
 package me.criseda.autostopper.docker;
 
 import me.criseda.autostopper.config.DockerEndpoint;
+import me.criseda.autostopper.net.HostResolver;
 
 import java.io.IOException;
 import java.net.InetAddress;

@@ -4,6 +4,38 @@ All notable AutoStopper changes are documented here.
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-23
+
+### Changed
+
+- The installation guide and the examples now limit the `autostopper-docker` socket proxy to the
+  containers AutoStopper manages, so a compromised proxy cannot stop other containers on the host or
+  read their environment variables. Existing deployments keep working unchanged. To adopt this, put
+  your container names in `-allowGET` and `-allowPOST`, and update both when you add a server (#198).
+- AutoStopper now handles connection attempts after other plugins (`PostOrder.LAST`), so it sees their
+  final decision and target server (#198).
+- `connect_timeout_millis` now also covers looking up the backend's host name (#198).
+
+### Fixed
+
+- A backend that answered the Minecraft status probe one byte at a time could hold an AutoStopper worker
+  far past `read_timeout_millis` and `timeout_seconds`. Two such backends stopped AutoStopper from
+  starting or stopping any server. The read timeout now covers the whole response (#198).
+- On an offline-mode proxy, a refused duplicate login under a waiting player's name cancelled that
+  player's wake-up and left them connected with no server and no message (#198).
+- A player whom another plugin denied in a later `ServerPreConnectEvent` handler could still start the
+  server's container (#198).
+- With Velocity's `kick-existing-players`, a player who reconnected while their earlier session was
+  waiting for a server could be left connected with no server (#198).
+- A `server_name` that differed from Velocity's name only in upper and lower case loaded and reported
+  healthy, but joining that server never woke it. AutoStopper now uses Velocity's spelling and logs a
+  warning (#198).
+- Backend disconnect reasons and Docker errors in the proxy log no longer keep Unicode control
+  characters (#198).
+- Slow container stops no longer delay other servers' wake-ups. Manual stops, restarts and the
+  inactivity check now use their own workers, so players can wake a server while others are still
+  shutting down (#198).
+
 ## [3.0.1] - 2026-12-22
 
 ### Changed
@@ -307,6 +339,7 @@ mappings, pinned examples, and Docker security boundary all require operator rev
 
 - Last 1.x migration source and prototype release tag.
 
+[3.0.2]: https://github.com/Criseda/AutoStopper/compare/3.0.1...3.0.2
 [3.0.1]: https://github.com/Criseda/AutoStopper/compare/3.0.0...3.0.1
 [3.0.0]: https://github.com/Criseda/AutoStopper/compare/2.3.2...3.0.0
 [2.3.2]: https://github.com/Criseda/AutoStopper/compare/2.3.1...2.3.2

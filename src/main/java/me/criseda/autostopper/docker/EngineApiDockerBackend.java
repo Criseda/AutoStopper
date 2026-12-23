@@ -305,7 +305,7 @@ final class EngineApiDockerBackend implements DockerBackend {
         } catch (IllegalArgumentException ignored) {
             // Not JSON: log the raw excerpt.
         }
-        String flattened = body.replaceAll("\\p{Cntrl}+", " ").trim();
+        String flattened = body.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+", " ").trim();
         return flattened.length() > MAX_LOGGED_BODY
                 ? flattened.substring(0, MAX_LOGGED_BODY) + "[truncated]"
                 : flattened;

@@ -150,7 +150,7 @@ public class ActivityTrackerTest {
     public void shutdownCancelsActiveIdleScanAndPreventsRetryWork() {
         AutoStopperExecutor controlledExecutor = mock(AutoStopperExecutor.class);
         CompletableFuture<Void> scan = new CompletableFuture<>();
-        when(controlledExecutor.supply(org.mockito.ArgumentMatchers.<java.util.function.Supplier<Void>>any()))
+        when(controlledExecutor.supplyStopWork(org.mockito.ArgumentMatchers.<java.util.function.Supplier<Void>>any()))
                 .thenReturn(scan);
         ActivityTracker tracker = new ActivityTracker(
                 proxyServer, logger, config, serverManager, controlledExecutor, plugin, lifecycleCoordinator);
@@ -164,7 +164,7 @@ public class ActivityTrackerTest {
         tracker.removeActivity("server1");
         assertNotNull(tracker.getLastActivity("server1"));
         assertTrue(tracker.requestInactivityCheck().isDone());
-        verify(controlledExecutor, times(1)).supply(any());
+        verify(controlledExecutor, times(1)).supplyStopWork(any());
     }
 
     @Test
@@ -491,11 +491,38 @@ public class ActivityTrackerTest {
     }
 
     @Test
+    public void slowIdleStopLeavesWorkersFreeForWakeUps() throws Exception {
+        try (AutoStopperExecutor singleWorker = new AutoStopperExecutor(1, 1)) {
+            ActivityTracker tracker = new ActivityTracker(
+                    proxyServer, logger, config, serverManager, singleWorker, plugin, lifecycleCoordinator);
+            RegisteredServer server1 = mock(RegisteredServer.class);
+            when(proxyServer.getServer("server1")).thenReturn(Optional.of(server1));
+            when(server1.getPlayersConnected()).thenReturn(Collections.emptySet());
+            when(serverManager.getServerStatus(mapping1)).thenReturn(ContainerStatus.RUNNING);
+            CountDownLatch stopping = new CountDownLatch(1);
+            CountDownLatch releaseStop = new CountDownLatch(1);
+            when(serverManager.stopServer(mapping1)).thenAnswer(invocation -> {
+                stopping.countDown();
+                releaseStop.await();
+                return ContainerStatus.STOPPED;
+            });
+            tracker.setLastActivityForTest("server1", Instant.now().minus(Duration.ofHours(1)));
+
+            CompletableFuture<Void> scan = tracker.requestInactivityCheck();
+            assertTrue(stopping.await(5, TimeUnit.SECONDS));
+
+            assertEquals("woken", singleWorker.supply(() -> "woken").get(5, TimeUnit.SECONDS));
+            releaseStop.countDown();
+            scan.get(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     public void testRejectedScanClearsActiveFlagForNextRun() {
         AutoStopperExecutor rejectingExecutor = mock(AutoStopperExecutor.class);
         CompletableFuture<Void> rejected = CompletableFuture.failedFuture(
                 new AutoStopperExecutor.SaturationException("full", null));
-        when(rejectingExecutor.supply(org.mockito.ArgumentMatchers.<java.util.function.Supplier<Void>>any()))
+        when(rejectingExecutor.supplyStopWork(org.mockito.ArgumentMatchers.<java.util.function.Supplier<Void>>any()))
                 .thenReturn(rejected)
                 .thenReturn(CompletableFuture.completedFuture(null));
 
@@ -504,7 +531,7 @@ public class ActivityTrackerTest {
 
         assertTrue(tracker.requestInactivityCheck().isCompletedExceptionally());
         assertTrue(tracker.requestInactivityCheck().isDone());
-        verify(rejectingExecutor, times(2)).supply(any());
+        verify(rejectingExecutor, times(2)).supplyStopWork(any());
     }
 
     @Test

@@ -147,14 +147,6 @@ final class LifecycleEntry {
         touch();
     }
 
-    ConnectionWaiter removeWaiter(UUID playerId) {
-        ConnectionWaiter removed = waiters.remove(playerId);
-        if (removed != null) {
-            touch();
-        }
-        return removed;
-    }
-
     boolean removeWaiter(ConnectionWaiter waiter) {
         boolean removed = waiters.remove(waiter.playerId(), waiter);
         if (removed) {

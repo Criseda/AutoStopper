@@ -357,6 +357,67 @@ class ServerLifecycleCoordinatorTest {
         verify(player.player, never()).createConnectionRequest(any(RegisteredServer.class));
     }
 
+    /**
+     * Velocity fires a disconnect event for a login it refuses as a duplicate. That event's player has
+     * the same UUID as the player who is really waiting, but is a different session.
+     */
+    @Test
+    void refusedDuplicateLoginDoesNotDiscardTheWaitingPlayer() {
+        CompletableFuture<ContainerStatus> status = new CompletableFuture<>();
+        when(serverManager.getServerStatusAsync(mapping)).thenReturn(status);
+        PlayerHarness waiting = player("same-name");
+        PlayerHarness duplicate = player("same-name");
+        assertEquals(waiting.player.getUniqueId(), duplicate.player.getUniqueId());
+
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(waiting.player, targetServer, mapping);
+        coordinator.discardPlayer(duplicate.player);
+
+        assertFalse(outcome.isDone());
+        assertEquals(1, coordinator.waitingCount("survival"));
+
+        status.complete(ContainerStatus.RUNNING);
+        verify(waiting.player).createConnectionRequest(targetServer);
+        waiting.complete(ConnectionRequestBuilder.Status.SUCCESS);
+        assertEquals(ConnectionOutcome.CONNECTED, outcome.join());
+    }
+
+    @Test
+    void refusedDuplicateLoginDoesNotRevokeTheWaitingPlayersReconnectPermit() {
+        when(serverManager.getServerStatusAsync(mapping))
+                .thenReturn(CompletableFuture.completedFuture(ContainerStatus.RUNNING));
+        PlayerHarness waiting = player("same-name");
+        PlayerHarness duplicate = player("same-name");
+
+        coordinator.requestConnection(waiting.player, targetServer, mapping);
+        coordinator.discardPlayer(duplicate.player);
+
+        assertFalse(coordinator.consumeReconnectPermit(duplicate.player, "survival"));
+        assertTrue(coordinator.consumeReconnectPermit(waiting.player, "survival"));
+    }
+
+    @Test
+    void newSessionReplacesTheWaitOfAnEarlierSessionThatHasNotDisconnectedYet() {
+        CompletableFuture<ContainerStatus> status = new CompletableFuture<>();
+        when(serverManager.getServerStatusAsync(mapping)).thenReturn(status);
+        PlayerHarness kicked = player("same-name");
+        PlayerHarness reconnected = player("same-name");
+
+        CompletableFuture<ConnectionOutcome> kickedOutcome =
+                coordinator.requestConnection(kicked.player, targetServer, mapping);
+        CompletableFuture<ConnectionOutcome> outcome =
+                coordinator.requestConnection(reconnected.player, targetServer, mapping);
+        coordinator.discardPlayer(kicked.player);
+
+        assertEquals(ConnectionOutcome.PLAYER_DISCONNECTED, kickedOutcome.join());
+        assertEquals(1, coordinator.waitingCount("survival"));
+        status.complete(ContainerStatus.RUNNING);
+        reconnected.complete(ConnectionRequestBuilder.Status.SUCCESS);
+        assertEquals(ConnectionOutcome.CONNECTED, outcome.join());
+        verify(kicked.player, never()).createConnectionRequest(targetServer);
+        verify(serverManager, times(1)).getServerStatusAsync(mapping);
+    }
+
     @Test
     void disconnectAfterConnectionAttemptWinsOverLateConnectionResult() {
         when(serverManager.getServerStatusAsync(mapping))
@@ -667,6 +728,9 @@ class ServerLifecycleCoordinatorTest {
                 result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED, "x".repeat(1_000));
 
         assertEquals("line one line two", WaiterConnector.describeReason(multiline));
+        ConnectionRequestBuilder.Result unicodeControls = result(ConnectionRequestBuilder.Status.SERVER_DISCONNECTED,
+                "a\u009b31mb\u0085c\u2028d\u202ee");
+        assertEquals("a 31mb c d e", WaiterConnector.describeReason(unicodeControls));
         assertEquals("no reason given", WaiterConnector.describeReason(blank));
         assertEquals("no reason given", WaiterConnector.describeReason(missing));
         assertEquals("x".repeat(256) + "…", WaiterConnector.describeReason(huge));
@@ -1698,12 +1762,33 @@ class ServerLifecycleCoordinatorTest {
     }
 
     @Test
+    void slowManualStopLeavesWorkersFreeForWakeUps() throws Exception {
+        try (AutoStopperExecutor executor = singleWorkerCoordinator()) {
+            readyServerWithoutPlayers();
+            CountDownLatch stopping = new CountDownLatch(1);
+            CountDownLatch releaseStop = new CountDownLatch(1);
+            when(serverManager.stopServer(mapping)).thenAnswer(invocation -> {
+                stopping.countDown();
+                awaitLatch(releaseStop);
+                return ContainerStatus.STOPPED;
+            });
+
+            CompletableFuture<ManualStopOutcome> stop = coordinator.requestManualStop(mapping, targetServer);
+            awaitLatch(stopping);
+
+            assertEquals("woken", executor.supply(() -> "woken").get(2, TimeUnit.SECONDS));
+            releaseStop.countDown();
+            assertEquals(ManualStopOutcome.STOPPED, stop.get(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
     void manualStop_ThatLostTheEntryToAnAutomaticStop_EndsCancelledAndLeavesItAlone() throws Exception {
         try (AutoStopperExecutor executor = singleWorkerCoordinator()) {
             readyServerWithoutPlayers();
             CountDownLatch workerBlocked = new CountDownLatch(1);
             CountDownLatch releaseWorker = new CountDownLatch(1);
-            executor.supply(() -> {
+            executor.supplyStopWork(() -> {
                 workerBlocked.countDown();
                 try {
                     awaitLatch(releaseWorker);
@@ -1993,9 +2078,9 @@ class ServerLifecycleCoordinatorTest {
         return executor;
     }
 
-    /** Waits until every task queued on the single worker so far has finished. */
+    /** Waits until all stop work queued on the single stop worker so far has finished. */
     private static void awaitQueuedWork(AutoStopperExecutor executor) {
-        executor.supply(() -> null).join();
+        executor.supplyStopWork(() -> null).join();
     }
 
     /**
