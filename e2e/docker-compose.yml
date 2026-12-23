@@ -19,10 +19,9 @@ services:
       SIMULATION_DISTANCE: "2"
       SPAWN_PROTECTION: "0"
       MOTD: "AutoStopper release-candidate E2E"
+    # A volume, not a bind mount: Docker Desktop boots the server in about half the time.
     volumes:
-      - type: bind
-        source: ${E2E_BACKEND_DATA:?set E2E_BACKEND_DATA}
-        target: /data
+      - backend-data:/data
     restart: "no"
     networks:
       - minecraft
@@ -38,8 +37,8 @@ services:
       VELOCITY_VERSION: ${E2E_VELOCITY_VERSION:-4.4.1}
       VELOCITY_BUILD_ID: ${E2E_VELOCITY_BUILD_ID:-1}
       REPLACE_ENV_VARIABLES: "true"
-    ports:
-      - "127.0.0.1:${E2E_VELOCITY_PORT:?set E2E_VELOCITY_PORT}:25577"
+    # No published port: the clients join over the minecraft network, and a host port
+    # could collide with another scenario or run.
     volumes:
       - type: bind
         source: ${E2E_VELOCITY_DATA:?set E2E_VELOCITY_DATA}
@@ -121,4 +120,5 @@ networks:
     internal: true
 
 volumes:
+  backend-data:
   docker-api-relay:

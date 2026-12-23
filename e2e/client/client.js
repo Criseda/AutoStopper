@@ -49,6 +49,7 @@ function printable(value) {
 function connect(name) {
   let settled = false
   let observed = ''
+  let ended = null
   let bot
 
   const outcome = new Promise((resolve, reject) => {
@@ -102,6 +103,7 @@ function connect(name) {
       }
     })
     bot.on('end', reason => {
+      ended = printable(reason)
       observe('end', reason)
       if (!settled) {
         finish(new Error(`${name} disconnected before observing ${expectation}: ${reason}`))
@@ -109,7 +111,7 @@ function connect(name) {
     })
   })
 
-  return { bot: () => bot, outcome }
+  return { name, bot: () => bot, ended: () => ended, outcome }
 }
 
 async function main() {
@@ -117,8 +119,16 @@ async function main() {
   const clients = names.map(connect)
   try {
     const outcomes = await Promise.all(clients.map(client => client.outcome))
-    emit('batch-passed', { outcomes })
     await delay(holdMillis)
+    // A join only counts when the player stays: a kick right after spawn is a failure.
+    if (expectation === 'spawn') {
+      const dropped = clients.filter(client => client.ended() !== null)
+      if (dropped.length > 0) {
+        throw new Error(`Disconnected right after spawn: ${dropped
+          .map(client => `${client.name} (${client.ended()})`).join(', ')}`)
+      }
+    }
+    emit('batch-passed', { outcomes })
   } finally {
     for (const client of clients) {
       const bot = client.bot()

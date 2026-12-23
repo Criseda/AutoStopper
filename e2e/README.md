@@ -42,7 +42,8 @@ from its own generated Compose projects.
 
 - Docker Engine with Linux containers and Docker Compose v2
 - JDK 21 through 25
-- At least 3 GB of free memory and sufficient disk space for the pinned images
+- At least 4 GB of free memory for Docker (two Minecraft servers run at once) and
+  sufficient disk space for the pinned images
 - Network access on the first run for images, Velocity, Purpur, and locked npm packages
 
 No Minecraft or Microsoft account is required. The fixture is offline-mode and
@@ -57,6 +58,22 @@ disposable; that mode is test-only and does not change the public example.
 ```sh
 ./mvnw --batch-mode --no-transfer-progress clean verify -Prelease-candidate-e2e
 ```
+
+Two scenarios run at a time, each in its own Compose project, and a failure in
+one does not stop the others. On a small Docker host, set
+`E2E_PARALLEL_SCENARIOS=1` to run them one after another; that needs about half
+the memory and about twice the time.
+
+The pinned Purpur server files are downloaded and patched once, in a cached
+image build (`backend/Dockerfile`), and copied into the empty data volume of
+each backend. The backend itself runs the stock image, starts from a stopped
+container on the first join, and generates a new world.
+
+`failed-stop` sets the length of a run. AutoStopper looks for idle servers once a
+minute, so the first stop and its retry need two of those checks: at least two
+minutes after Velocity starts. If a slow host needs more than about 55 seconds
+for the first join, the scenario waits for one more check and takes a minute
+longer, but still passes. Each `PASS` or `FAIL` line lists the time per phase.
 
 The harness writes its candidate manifest and scenario evidence under
 `target/release-candidate-e2e/evidence/`. Scenario work directories are always
