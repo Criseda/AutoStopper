@@ -1078,11 +1078,14 @@ public final class ReleaseCandidateE2EHarness {
                 .replace("\r", "\\r").replace("\n", "\\n");
     }
 
-    /** In start order: the longest scenario first, so that the others fit beside it. */
+    /**
+     * In start order: the longest scenario first, so that the others fit beside it, then the one that never
+     * waits for its server to boot, so that failed-stop and happy-path do not boot theirs at the same time.
+     */
     private enum Scenario {
         FAILED_STOP("failed-stop"),
-        HAPPY_PATH("happy-path"),
-        NEVER_READY("never-ready");
+        NEVER_READY("never-ready"),
+        HAPPY_PATH("happy-path");
 
         private final String id;
 
