@@ -24,12 +24,18 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+/**
+ * Runs AutoStopper's blocking work off Velocity's threads on two bounded pools: one for short work, and one for work
+ * that stops containers. A stop can take as long as the container's grace period, so it never holds a worker that a
+ * player's wake-up needs.
+ */
 public final class AutoStopperExecutor implements AutoCloseable {
     public static final int DEFAULT_WORKER_COUNT = 2;
     public static final int DEFAULT_QUEUE_CAPACITY = 32;
     private static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
 
-    private final ThreadPoolExecutor executor;
+    private final ThreadPoolExecutor workers;
+    private final ThreadPoolExecutor stopWorkers;
     private final ScheduledThreadPoolExecutor timer;
     private final Set<ManagedTask<?>> outstandingTasks = ConcurrentHashMap.newKeySet();
     private final Set<DelayedTask<?>> delayedTasks = ConcurrentHashMap.newKeySet();
@@ -39,6 +45,7 @@ public final class AutoStopperExecutor implements AutoCloseable {
         this(DEFAULT_WORKER_COUNT, DEFAULT_QUEUE_CAPACITY);
     }
 
+    /** Both pools get {@code workerCount} threads and their own queue of {@code queueCapacity}. */
     public AutoStopperExecutor(int workerCount, int queueCapacity) {
         if (workerCount < 1) {
             throw new IllegalArgumentException("workerCount must be positive");
@@ -46,26 +53,44 @@ public final class AutoStopperExecutor implements AutoCloseable {
         if (queueCapacity < 1) {
             throw new IllegalArgumentException("queueCapacity must be positive");
         }
-        this.executor = new ThreadPoolExecutor(workerCount, workerCount, 0L, TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(queueCapacity),
-                new NamedThreadFactory("autostopper-worker-"),
-                new ThreadPoolExecutor.AbortPolicy());
-        this.executor.prestartAllCoreThreads();
+        this.workers = newPool(workerCount, queueCapacity, "autostopper-worker-");
+        this.stopWorkers = newPool(workerCount, queueCapacity, "autostopper-stop-");
         this.timer = new ScheduledThreadPoolExecutor(1, new NamedThreadFactory("autostopper-timer-"));
         this.timer.setRemoveOnCancelPolicy(true);
     }
 
+    private static ThreadPoolExecutor newPool(int workerCount, int queueCapacity, String threadPrefix) {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(workerCount, workerCount, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(queueCapacity),
+                new NamedThreadFactory(threadPrefix),
+                new ThreadPoolExecutor.AbortPolicy());
+        pool.prestartAllCoreThreads();
+        return pool;
+    }
+
     public <T> CompletableFuture<T> supply(Supplier<T> task) {
-        ManagedTask<T> managedTask = new ManagedTask<>(Objects.requireNonNull(task, "task"));
+        return submit(workers, task);
+    }
+
+    /**
+     * Like {@link #supply}, but on the pool reserved for work that stops containers. Anything that may wait for a
+     * container to stop belongs here.
+     */
+    public <T> CompletableFuture<T> supplyStopWork(Supplier<T> task) {
+        return submit(stopWorkers, task);
+    }
+
+    private <T> CompletableFuture<T> submit(ThreadPoolExecutor pool, Supplier<T> task) {
+        ManagedTask<T> managedTask = new ManagedTask<>(pool, Objects.requireNonNull(task, "task"));
         outstandingTasks.add(managedTask);
         if (shutdownStarted.get()) {
             managedTask.fail(new ShutdownException("AutoStopper executor is shut down", null), false);
             return managedTask.future;
         }
         try {
-            executor.execute(managedTask);
+            pool.execute(managedTask);
         } catch (RejectedExecutionException e) {
-            Throwable failure = executor.isShutdown()
+            Throwable failure = pool.isShutdown()
                     ? new ShutdownException("AutoStopper executor is shut down", e)
                     : new SaturationException("AutoStopper executor is saturated", e);
             managedTask.fail(failure, false);
@@ -83,7 +108,7 @@ public final class AutoStopperExecutor implements AutoCloseable {
     public <T, R> CompletableFuture<List<R>> supplyAll(List<T> inputs, Function<? super T, ? extends R> task) {
         Objects.requireNonNull(inputs, "inputs");
         Objects.requireNonNull(task, "task");
-        return new BoundedBatch<T, R>(List.copyOf(inputs), task).start(executor.getCorePoolSize());
+        return new BoundedBatch<T, R>(List.copyOf(inputs), task).start(workers.getCorePoolSize());
     }
 
     /**
@@ -122,14 +147,17 @@ public final class AutoStopperExecutor implements AutoCloseable {
         }
         shutdownStarted.set(true);
         timer.shutdownNow();
-        executor.shutdownNow();
+        workers.shutdownNow();
+        stopWorkers.shutdownNow();
         failOutstandingTasks(new ShutdownException("AutoStopper executor was shut down", null));
         try {
             long deadline = System.nanoTime() + timeout.toNanos();
-            boolean workersTerminated = executor.awaitTermination(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            boolean workersTerminated = workers.awaitTermination(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            boolean stopWorkersTerminated = stopWorkers.awaitTermination(
+                    Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
             boolean timerTerminated = timer.awaitTermination(
                     Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-            return workersTerminated && timerTerminated;
+            return workersTerminated && stopWorkersTerminated && timerTerminated;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             failOutstandingTasks(new ShutdownException("AutoStopper executor shutdown was interrupted", e));
@@ -189,11 +217,13 @@ public final class AutoStopperExecutor implements AutoCloseable {
     }
 
     private final class ManagedTask<T> implements Runnable {
+        private final ThreadPoolExecutor pool;
         private final Supplier<T> task;
         private final ManagedFuture<T> future;
         private volatile Thread runner;
 
-        private ManagedTask(Supplier<T> task) {
+        private ManagedTask(ThreadPoolExecutor pool, Supplier<T> task) {
+            this.pool = pool;
             this.task = task;
             this.future = new ManagedFuture<>(this);
         }
@@ -221,7 +251,7 @@ public final class AutoStopperExecutor implements AutoCloseable {
         private boolean cancel(boolean mayInterruptIfRunning) {
             boolean cancelled = future.cancelDirect(mayInterruptIfRunning);
             if (cancelled) {
-                executor.remove(this);
+                pool.remove(this);
                 outstandingTasks.remove(this);
                 Thread runningThread = runner;
                 if (mayInterruptIfRunning && runningThread != null) {
@@ -244,7 +274,7 @@ public final class AutoStopperExecutor implements AutoCloseable {
                     ? new ShutdownException("AutoStopper executor was shut down", failure)
                     : failure;
             if (future.completeExceptionally(completionFailure)) {
-                executor.remove(this);
+                pool.remove(this);
                 outstandingTasks.remove(this);
                 Thread runningThread = runner;
                 if (interruptIfRunning && runningThread != null) {

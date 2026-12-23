@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Predicate;
+import java.util.function.Function;
 
 public class AutoStopperConfig {
     private static final String TIMEOUT_KEY = "inactivity_timeout_seconds";
@@ -34,19 +34,24 @@ public class AutoStopperConfig {
     private final Path dataDirectory;
     private final Logger logger;
     private final Path configFile;
-    private final Predicate<String> knownServer;
+    private final Function<String, Optional<String>> registeredServerName;
     private final AtomicReference<ConfigSnapshot> current =
             new AtomicReference<>(ConfigSnapshot.emptyDefault());
 
-    public AutoStopperConfig(Path dataDirectory, Logger logger, Predicate<String> knownServer) {
+    /**
+     * @param registeredServerName finds the Velocity server for a name and returns the name Velocity itself uses,
+     *                             which may differ in case, or empty if there is no such server
+     */
+    public AutoStopperConfig(Path dataDirectory, Logger logger,
+            Function<String, Optional<String>> registeredServerName) {
         this.dataDirectory = dataDirectory;
         this.logger = logger;
         this.configFile = dataDirectory.resolve("config.yml");
-        this.knownServer = knownServer;
+        this.registeredServerName = registeredServerName;
     }
 
     AutoStopperConfig(Path dataDirectory, Logger logger) {
-        this(dataDirectory, logger, ignored -> true);
+        this(dataDirectory, logger, Optional::of);
     }
 
     public ConfigLoadResult loadConfig() {
@@ -224,8 +229,14 @@ public class AutoStopperConfig {
             if (serverName == null || containerName == null) {
                 continue;
             }
-            if (!knownServer.test(serverName)) {
+            Optional<String> registeredName = registeredServerName.apply(serverName);
+            if (registeredName.isEmpty()) {
                 errors.add(path + ".server_name: unknown Velocity server '" + serverName + "'");
+            } else if (!registeredName.get().equals(serverName)) {
+                // Connection events carry Velocity's spelling, so a mapping under any other would never match.
+                logger.warn("{}.server_name: using '{}', as Velocity spells it, instead of '{}'",
+                        path, registeredName.get(), serverName);
+                serverName = registeredName.get();
             }
             if (!serverNames.add(serverName)) {
                 errors.add(path + ".server_name: duplicate server mapping '" + serverName + "'");

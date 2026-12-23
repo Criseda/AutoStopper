@@ -1,4 +1,4 @@
-package me.criseda.autostopper.docker;
+package me.criseda.autostopper.net;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -10,7 +10,7 @@ import java.util.concurrent.TimeoutException;
 
 /** Resolves a host name within a deadline. Name lookups are blocking I/O and must stay bounded. */
 @FunctionalInterface
-interface HostResolver {
+public interface HostResolver {
     InetAddress resolve(String host, Duration timeout)
             throws UnknownHostException, TimeoutException, InterruptedException;
 
@@ -21,7 +21,7 @@ interface HostResolver {
     static HostResolver system() {
         return (host, timeout) -> {
             FutureTask<InetAddress> lookup = new FutureTask<>(() -> InetAddress.getByName(host));
-            Thread.ofVirtual().name("autostopper-docker-lookup").start(lookup);
+            Thread.ofVirtual().name("autostopper-lookup").start(lookup);
             try {
                 return lookup.get(Math.max(1, timeout.toMillis()), TimeUnit.MILLISECONDS);
             } catch (ExecutionException e) {

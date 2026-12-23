@@ -215,10 +215,10 @@ final class ManualOperations {
         return stop;
     }
 
-    /** Stops the container on a worker and completes {@code stop} with how it ended. */
+    /** Stops the container on a stop worker and completes {@code stop} with how it ended. */
     private void runStop(LifecycleEntry entry, ServerMapping mapping, RegisteredServer registeredServer,
             CompletableFuture<ManualStopOutcome> stop) {
-        onWorker(entry, stop, () -> {
+        onStopWorker(entry, stop, () -> {
             if (!mayStillStop(entry, registeredServer, stop)) {
                 return;
             }
@@ -233,13 +233,13 @@ final class ManualOperations {
     }
 
     /**
-     * Stops the container on a worker like {@link #runStop}, then, if it stopped, starts it again.
+     * Stops the container on a stop worker like {@link #runStop}, then, if it stopped, starts it again.
      * The entry goes from STOPPING to STARTING under one lock, so no player connection can slip in
      * between.
      */
     private void runStopThenStart(LifecycleEntry entry, ServerMapping mapping, RegisteredServer registeredServer,
             CompletableFuture<ManualStopOutcome> stop, CompletableFuture<ManualRestartOutcome> restart) {
-        onWorker(entry, stop, () -> {
+        onStopWorker(entry, stop, () -> {
             if (!mayStillStop(entry, registeredServer, stop)) {
                 return;
             }
@@ -262,10 +262,10 @@ final class ManualOperations {
         });
     }
 
-    /** Runs {@code work} on a worker; if it cannot be scheduled or throws, the stop is aborted. */
-    private void onWorker(LifecycleEntry entry, CompletableFuture<ManualStopOutcome> stop, Runnable work) {
+    /** Runs {@code work} on a stop worker; if it cannot be scheduled or throws, the stop is aborted. */
+    private void onStopWorker(LifecycleEntry entry, CompletableFuture<ManualStopOutcome> stop, Runnable work) {
         try {
-            executor.supply(() -> {
+            executor.supplyStopWork(() -> {
                 work.run();
                 return null;
             }).exceptionally(error -> {

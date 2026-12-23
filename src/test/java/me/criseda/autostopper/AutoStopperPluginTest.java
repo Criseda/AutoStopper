@@ -228,6 +228,21 @@ public class AutoStopperPluginTest {
     }
     
     @Test
+    void createdConfigUsesVelocitysSpellingOfServerNames() throws Exception {
+        com.velocitypowered.api.proxy.server.RegisteredServer registered =
+                mock(com.velocitypowered.api.proxy.server.RegisteredServer.class);
+        when(registered.getServerInfo()).thenReturn(new com.velocitypowered.api.proxy.server.ServerInfo(
+                "Survival", java.net.InetSocketAddress.createUnresolved("survival", 25565)));
+        when(server.getServer(anyString())).thenAnswer(invocation ->
+                "survival".equalsIgnoreCase(invocation.getArgument(0))
+                        ? java.util.Optional.of(registered) : java.util.Optional.empty());
+        java.nio.file.Files.writeString(tempDir.resolve("config.yml"),
+                "monitored_servers:\n  - server_name: survival\n    container_name: survival-server\n");
+
+        assertEquals(java.util.List.of("Survival"), plugin.createConfig().loadConfig().snapshot().serverNames());
+    }
+
+    @Test
     void testCreateServerManager() {
         // Prepare
         AutoStopperExecutor executor = new AutoStopperExecutor();

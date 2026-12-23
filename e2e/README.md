@@ -19,7 +19,8 @@ velocity --tcp--> autostopper-docker --unix--> docker-api-fault-proxy --unix--> 
 ```
 
 - `autostopper-docker` is the socket proxy from the examples: same pinned
-  image, same `-allowfrom=velocity` and allowlist. The harness fails if the
+  image, same `-allowfrom=velocity`, and an allowlist pinned to the managed
+  container in the same way. The harness fails if the
   examples pin a different image. Its only difference is `-socketpath`, which
   points at the relay instead of the host socket.
 - `docker-api-fault-proxy` (`docker-api-fault-proxy.js`) is test-only. It has

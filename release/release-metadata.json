@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "artifactName": "AutoStopper-{version}.jar",
-  "previousTag": "3.0.0",
+  "previousTag": "3.0.1",
   "javaBytecode": 21,
   "velocityRuntimes": [
     {

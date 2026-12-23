@@ -1,5 +1,7 @@
 package me.criseda.autostopper.readiness;
 
+import me.criseda.autostopper.net.HostResolver;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -8,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ConnectException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NoRouteToHostException;
 import java.net.Socket;
@@ -15,22 +18,39 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.TimeoutException;
 
 public final class SocketMinecraftStatusProbe implements MinecraftStatusProbe {
     private static final int MAX_PACKET_BYTES = 1_048_576;
+
+    private final HostResolver resolver;
+
+    public SocketMinecraftStatusProbe() {
+        this(HostResolver.system());
+    }
+
+    SocketMinecraftStatusProbe(HostResolver resolver) {
+        this.resolver = resolver;
+    }
 
     @Override
     public ProbeResult probe(String host, int port, Duration connectTimeout, Duration readTimeout,
             Duration attemptTimeout) {
         long deadline = saturatedAdd(System.nanoTime(), attemptTimeout.toNanos());
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), timeoutMillis(connectTimeout, deadline));
-            socket.setSoTimeout(timeoutMillis(readTimeout, deadline));
+            // The connect deadline covers the name lookup, which would otherwise block for as long as DNS does.
+            long connectDeadline = Math.min(deadline, saturatedAdd(System.nanoTime(), connectTimeout.toNanos()));
+            InetAddress address = resolver.resolve(host, Duration.ofMillis(remainingMillis(connectDeadline)));
+            socket.connect(new InetSocketAddress(address, port), remainingMillis(connectDeadline));
             writeStatusRequest(socket.getOutputStream(), host, port);
-            readStatusResponse(socket.getInputStream());
+            long readDeadline = Math.min(deadline, saturatedAdd(System.nanoTime(), readTimeout.toNanos()));
+            readStatusResponse(new DeadlineInputStream(socket, readDeadline));
             return new ProbeResult(Outcome.READY);
-        } catch (SocketTimeoutException error) {
+        } catch (SocketTimeoutException | TimeoutException error) {
             return new ProbeResult(Outcome.TIMED_OUT);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            return new ProbeResult(Outcome.FAILED);
         } catch (ConnectException | NoRouteToHostException | UnknownHostException error) {
             return new ProbeResult(Outcome.UNREACHABLE);
         } catch (ProtocolException error) {
@@ -116,14 +136,12 @@ public final class SocketMinecraftStatusProbe implements MinecraftStatusProbe {
         throw new ProtocolException("VarInt is too long");
     }
 
-    private int timeoutMillis(Duration configured, long deadline) throws SocketTimeoutException {
+    private static int remainingMillis(long deadline) throws SocketTimeoutException {
         long remainingNanos = deadline - System.nanoTime();
         if (remainingNanos <= 0) {
             throw new SocketTimeoutException("readiness attempt deadline expired");
         }
-        long configuredMillis = Math.max(1, configured.toMillis());
-        long remainingMillis = Math.max(1, Duration.ofNanos(remainingNanos).toMillis());
-        return (int) Math.min(Integer.MAX_VALUE, Math.min(configuredMillis, remainingMillis));
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1, Duration.ofNanos(remainingNanos).toMillis()));
     }
 
     private long saturatedAdd(long left, long right) {
@@ -132,6 +150,34 @@ public final class SocketMinecraftStatusProbe implements MinecraftStatusProbe {
             return Long.MAX_VALUE;
         }
         return result;
+    }
+
+    /**
+     * Bounds the whole response rather than each read. A socket timeout restarts with every byte, so a
+     * backend that trickles its response could otherwise hold the calling worker almost indefinitely.
+     */
+    private static final class DeadlineInputStream extends InputStream {
+        private final Socket socket;
+        private final InputStream input;
+        private final long deadline;
+
+        private DeadlineInputStream(Socket socket, long deadline) throws IOException {
+            this.socket = socket;
+            this.input = socket.getInputStream();
+            this.deadline = deadline;
+        }
+
+        @Override
+        public int read() throws IOException {
+            socket.setSoTimeout(remainingMillis(deadline));
+            return input.read();
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            socket.setSoTimeout(remainingMillis(deadline));
+            return input.read(buffer, offset, length);
+        }
     }
 
     private static final class ProtocolException extends IOException {

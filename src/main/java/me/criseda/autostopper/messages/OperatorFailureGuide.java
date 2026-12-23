@@ -11,7 +11,7 @@ import java.util.Objects;
  * Operator-facing cause, remediation, and next step for each failed manual lifecycle command.
  * Constant names match the typed {@code outcome=} codes in lifecycle telemetry log lines, and each
  * constant has a matching section in {@code docs/troubleshooting.md}. Text here is sanitized and
- * must never contain raw Docker stderr.
+ * must never contain raw Docker error output.
  */
 public enum OperatorFailureGuide {
     SERVER_STARTING("A start is already in progress for this server.",

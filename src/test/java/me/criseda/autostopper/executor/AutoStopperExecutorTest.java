@@ -113,6 +113,57 @@ public class AutoStopperExecutorTest {
     }
 
     @Test
+    public void testBusyStopWorkersLeaveOtherWorkRunning() throws Exception {
+        AutoStopperExecutor executor = new AutoStopperExecutor(1, 1);
+        CountDownLatch stopRunning = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            CompletableFuture<Void> running = executor.supplyStopWork(() -> awaitRelease(stopRunning, release));
+            assertTrue(stopRunning.await(5, TimeUnit.SECONDS));
+            CompletableFuture<Void> queued = executor.supplyStopWork(() -> null);
+            CompletableFuture<Void> rejected = executor.supplyStopWork(() -> null);
+
+            assertCompletesWith(rejected, AutoStopperExecutor.SaturationException.class,
+                    "AutoStopper executor is saturated");
+            assertEquals("ran", executor.supply(() -> "ran").get(5, TimeUnit.SECONDS));
+
+            assertTrue(queued.cancel(true));
+            CompletableFuture<Void> replacement = executor.supplyStopWork(() -> null);
+            assertFalse(replacement.isDone(), "cancelling queued stop work frees its queue slot");
+            release.countDown();
+            CompletableFuture.allOf(running, replacement).get(5, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            executor.shutdown();
+        }
+    }
+
+    @Test
+    public void testShutdownInterruptsRunningStopWork() throws InterruptedException {
+        AutoStopperExecutor executor = new AutoStopperExecutor(1, 1);
+        CountDownLatch stopRunning = new CountDownLatch(1);
+        CompletableFuture<Void> running =
+                executor.supplyStopWork(() -> awaitRelease(stopRunning, new CountDownLatch(1)));
+        assertTrue(stopRunning.await(5, TimeUnit.SECONDS));
+
+        assertTrue(executor.shutdown(Duration.ofSeconds(5)));
+
+        assertCompletesWith(running, AutoStopperExecutor.ShutdownException.class,
+                "AutoStopper executor was shut down");
+        assertTrue(executor.supplyStopWork(() -> null).isCompletedExceptionally());
+    }
+
+    private static Void awaitRelease(CountDownLatch started, CountDownLatch release) {
+        started.countDown();
+        try {
+            release.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return null;
+    }
+
+    @Test
     public void testSaturationFailsPredictably() throws InterruptedException {
         AutoStopperExecutor executor = new AutoStopperExecutor(1, 1);
         CountDownLatch workerStarted = new CountDownLatch(1);

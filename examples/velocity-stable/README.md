@@ -5,7 +5,8 @@ This pinned example is the recommended production line. It uses
 least Java 25; do not run this build on Java 21.
 
 > **Docker access:** `docker-compose.yml` runs an `autostopper-docker` socket proxy that holds
-> `/var/run/docker.sock` as root and lets Velocity only inspect, start, and stop containers.
+> `/var/run/docker.sock` as root and lets Velocity only inspect, start, and stop `purpur-server` and
+> `fabric-server`. To manage other containers, change the names in both allow lines.
 > Velocity uses the stock image with no custom entrypoint and no socket mount. Read the complete
 > [security guidance](../../docs/security.md) before starting the stack.
 
