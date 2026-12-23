@@ -3,7 +3,7 @@
 Start with the proxy log and `/autostopper status`. Status output contains bounded, sanitized
 details for the latest failure, and `/autostopper status <server>` adds its remediation; raw Docker
 errors are logged only for operators. The status overview ends with a `Docker:` line showing the
-backend and endpoint AutoStopper is using.
+endpoint AutoStopper is using.
 
 Run Docker checks from inside the Velocity container because host access alone does not prove that
 the proxy can reach the daemon. The proxy image has `curl`. Print only the HTTP status: an inspect
@@ -37,7 +37,8 @@ readiness failure detail and follow the actions under [Readiness failures](#read
 | The proxy exits with `'modrinth' command failed` and a connection error | Modrinth could not be reached at startup. The image contacts it on every start, even when the pinned JAR is already downloaded. | Restore network access, or install the JAR manually instead of `MODRINTH_PROJECTS`. |
 | `Refusing to load plugin at path plugins/… since ID autostopper was already claimed` | Two AutoStopper JARs are in `plugins`, usually a manual `AutoStopper.jar` next to a Modrinth download. Velocity runs only the first, which may be the older one. | Keep one install method: delete the manual `AutoStopper.jar` when using `MODRINTH_PROJECTS`. |
 | Configuration is not found where expected | The old mixed-case path is being edited. | Use `plugins/autostopper/config.yml`, based on plugin ID `autostopper`. |
-| `unknown Velocity server` | `server_name` is absent from Velocity's `[servers]` table or does not match case/spelling. | Add or correct the Velocity entry, then reload. |
+| `unknown Velocity server` | `server_name` is absent from Velocity's `[servers]` table or is spelled differently. | Add or correct the Velocity entry, then reload. |
+| A warning says `using '<name>', as Velocity spells it` | `server_name` differs from the name in Velocity's `[servers]` table only in upper and lower case. | No action needed; AutoStopper uses Velocity's spelling. Copy it into `server_name` to silence the warning. |
 | Reload reports YAML, type, range, duplicate, or mapping errors | The candidate file failed whole-file validation. | Correct every reported error and reload. The previous configuration remains active meanwhile. |
 
 ## Docker diagnostics
@@ -140,7 +141,8 @@ container again and reports the stop as successful when it has already stopped.
   permissions. On failure the plugin may suggest retrying with `/server <name>`, but it does not own
   that command.
 - If a backend stops outside AutoStopper (a crash, an in-game `/stop`, or a manual `docker stop`),
-  the next inactivity scan (at most one minute) or the next refused connection attempt checks Docker
+  the next inactivity scan (usually within a minute; later while that scan is still stopping other
+  servers) or the next refused connection attempt checks Docker
   and marks the server stopped, so the following player connection starts it again. A refusal while
   the container is still running, such as a whitelist or ban kick, does not change its state.
 - A backend that has just passed readiness can still drop a login while it finishes booting. When

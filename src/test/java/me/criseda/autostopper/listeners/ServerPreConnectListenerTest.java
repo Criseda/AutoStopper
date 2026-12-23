@@ -1,5 +1,7 @@
 package me.criseda.autostopper.listeners;
 
+import com.velocitypowered.api.event.PostOrder;
+import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
@@ -15,9 +17,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -95,6 +102,52 @@ class ServerPreConnectListenerTest {
 
         verifyNoInteractions(serverManager, lifecycleCoordinator, activityTracker);
         verify(event, never()).setResult(any());
+    }
+
+    @Test
+    void denialByAHandlerRegisteredLaterNeverReachesTheLifecycle() throws Exception {
+        for (Object gate : List.of(new DefaultOrderGate(), new LateOrderGate())) {
+            ServerPreConnectEvent connection = new ServerPreConnectEvent(player, targetServer);
+
+            fireInVelocityOrder(connection, listener, gate);
+
+            assertFalse(connection.getResult().isAllowed());
+        }
+        verifyNoInteractions(serverManager, lifecycleCoordinator, activityTracker);
+    }
+
+    /** Velocity runs handlers by {@link PostOrder}, and in registration order within the same one. */
+    private static void fireInVelocityOrder(ServerPreConnectEvent connection, Object... registered)
+            throws ReflectiveOperationException {
+        record Handler(Object owner, Method method) {
+        }
+        List<Handler> handlers = new ArrayList<>();
+        for (Object owner : registered) {
+            for (Method method : owner.getClass().getDeclaredMethods()) {
+                if (method.isAnnotationPresent(Subscribe.class)) {
+                    handlers.add(new Handler(owner, method));
+                }
+            }
+        }
+        handlers.sort(Comparator.comparing(handler -> handler.method().getAnnotation(Subscribe.class).order()));
+        for (Handler handler : handlers) {
+            handler.method().invoke(handler.owner(), connection);
+        }
+    }
+
+    /** Another plugin's access rule, at the order {@code @Subscribe} uses when none is given. */
+    public static final class DefaultOrderGate {
+        @Subscribe
+        public void deny(ServerPreConnectEvent connection) {
+            connection.setResult(ServerPreConnectEvent.ServerResult.denied());
+        }
+    }
+
+    public static final class LateOrderGate {
+        @Subscribe(order = PostOrder.LATE)
+        public void deny(ServerPreConnectEvent connection) {
+            connection.setResult(ServerPreConnectEvent.ServerResult.denied());
+        }
     }
 
     @Test

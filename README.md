@@ -37,7 +37,7 @@ readiness, simultaneous players share one lifecycle operation, and all Docker wo
 Velocity's event and command workers.
 
 > [!IMPORTANT]
-> These instructions describe **AutoStopper 3.0.1**. Install only from the project's Modrinth or
+> These instructions describe **AutoStopper 3.0.2**. Install only from the project's Modrinth or
 > GitHub release pages; the examples install the pinned release from Modrinth, and a manually
 > downloaded JAR should be checked against its published SHA-256 checksum. Users of 2.3.x should
 > read the [2.3.x to 3.0.0 migration guide](docs/migration-2.3-to-3.0.0.md), which removes the Docker
@@ -58,11 +58,10 @@ Velocity's event and command workers.
 > [!WARNING]
 > **Docker socket access is host-root-equivalent.** In the examples, Velocity does not get the
 > socket. A small `autostopper-docker` socket proxy holds `/var/run/docker.sock` as root and lets
-> Velocity only inspect, start, and stop containers. That limits what a compromised proxy can do
-> through Docker, but it can still stop or start any container on the host and read their
-> environment variables, unless you pin the allowlist to your backend names. If you mount the
-> socket into Velocity directly instead, any process in the proxy has full root-equivalent control
-> of the Docker host.
+> Velocity only inspect, start, and stop the containers you name in its allowlist. A compromised
+> proxy can still stop or start those containers and read their environment variables. If you mount
+> the socket into Velocity directly instead, any process in the proxy has full root-equivalent
+> control of the Docker host.
 
 Use a dedicated host or VM where practical, install only trusted proxy plugins, restrict host and
 Compose-file access, and never publish the Docker API or the socket proxy's port. See
@@ -120,7 +119,9 @@ Make an empty directory and save this as `docker-compose.yml` in it:
 
 ```yaml
 services:
-  # Lets Velocity inspect, start and stop containers, and nothing else.
+  # Lets Velocity inspect, start and stop the containers named below, and
+  # nothing else. To manage more, add their names to both allow lines,
+  # separated by |: (survival-server|creative-server)
   # It is the only service that touches the Docker socket.
   autostopper-docker:
     image: wollomatic/socket-proxy:1.13.1@sha256:3935b709275e4ec35d6ed5a5c4a1f0d01ed31eec5e7234efc3357ecd47689002
@@ -132,8 +133,8 @@ services:
     command:
       - -listenip=0.0.0.0
       - -allowfrom=velocity
-      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/[a-zA-Z0-9_.-]+/json)$
-      - -allowPOST=^(/v[0-9.]+)?/containers/[a-zA-Z0-9_.-]+/(start|stop)$
+      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/(survival-server)/json)$
+      - -allowPOST=^(/v[0-9.]+)?/containers/(survival-server)/(start|stop)$
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
@@ -147,7 +148,7 @@ services:
       VELOCITY_BUILD_ID: "1"
       # Installs AutoStopper from Modrinth at startup. MINECRAFT_VERSION only
       # selects the download (any version from 1.7.2 to 26.4.1 works).
-      MODRINTH_PROJECTS: "autostopper:3.0.1"
+      MODRINTH_PROJECTS: "autostopper:3.0.2"
       MINECRAFT_VERSION: "1.21.4"
     ports:
       - "25565:25577"
@@ -160,7 +161,8 @@ services:
       - autostopper-docker
     restart: unless-stopped
 
-  # A server AutoStopper manages. Add more the same way.
+  # A server AutoStopper manages. Add more the same way, and add each
+  # container_name to the allow lines above.
   survival:
     image: itzg/minecraft-server:java21
     container_name: survival-server
@@ -244,8 +246,10 @@ game or on the console, `/autostopper status` shows each server's state.
 
 ### Next steps
 
-- **More servers:** add a service with `restart: "no"`, a `[servers]` entry, and a mapping. Always-on
-  hubs or lobbies stay out of `monitored_servers` and may keep `restart: unless-stopped`.
+- **More servers:** add a service with `restart: "no"`, a `[servers]` entry, and a mapping, and add its
+  `container_name` to both `autostopper-docker` allow lines. Then run `docker compose up -d` and
+  `docker compose restart velocity`. Always-on hubs or lobbies stay out of `monitored_servers` and may
+  keep `restart: unless-stopped`.
 - **Tuning:** inactivity timeout, readiness checks, and stop retries are in the
   [configuration reference](docs/configuration.md). Large or modded worlds may need a longer
   `stop_grace_period`; AutoStopper waits for it.

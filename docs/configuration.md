@@ -50,7 +50,7 @@ the whole file and retains the previous immutable configuration.
 | `inactivity_timeout_seconds` | No | `300` | Seconds with no connected players before a running monitored server becomes eligible for an automatic stop. Maximum `2147483647`. The scan runs once per minute, so a stop is not guaranteed at the exact second. |
 | `shutdown_timeout_seconds` | No | `10` | Hard deadline in seconds for cancelling AutoStopper schedules, lifecycle requests, readiness checks, Docker requests, and worker threads when Velocity shuts down. It does not stop backend containers. Maximum `2147483647`. |
 | `stop_retry` | No | See below | Bounded policy for failed or timed-out inactivity stops. |
-| `docker` | No | See below | How AutoStopper reaches Docker: backend and endpoint. |
+| `docker` | No | See below | How AutoStopper reaches Docker. |
 | `monitored_servers` | No | `[]` | Explicit one-to-one Velocity server and Docker container mappings. Only these servers are managed. |
 
 ## Stop retry policy
@@ -85,7 +85,7 @@ monitored_servers:
 
 | Field | Required | Default | Contract |
 |---|---:|---:|---|
-| `server_name` | Yes | — | Exact key already present in Velocity's `[servers]` table. Unknown or duplicate names reject the configuration. Leading/trailing whitespace and blank values are rejected. |
+| `server_name` | Yes | — | Name of a server in Velocity's `[servers]` table. If it differs only in upper and lower case, AutoStopper uses Velocity's spelling and logs a warning. Unknown or duplicate names reject the configuration. Leading/trailing whitespace and blank values are rejected. |
 | `container_name` | Yes | — | Exact name of an existing Docker container. Duplicate container mappings, leading/trailing whitespace, and blank values are rejected. AutoStopper does not create containers. |
 | `readiness` | No | `minecraft_status` defaults | Per-server readiness policy described below. |
 
@@ -116,8 +116,8 @@ three explicit strategies:
 | `target_port` | Velocity server port | Integer from `1` through `65535`; must be configured together with `target_host`. |
 | `probe_interval_millis` | `1000` | Positive delay between readiness attempts. |
 | `timeout_seconds` | `120` | Positive overall readiness deadline. |
-| `connect_timeout_millis` | `1000` | Positive connection deadline for each Minecraft status probe. |
-| `read_timeout_millis` | `1000` | Positive response-read deadline for each Minecraft status probe. |
+| `connect_timeout_millis` | `1000` | Positive deadline for each Minecraft status probe to look up the host name and connect. |
+| `read_timeout_millis` | `1000` | Positive deadline for each Minecraft status probe to receive the whole response. |
 
 If `target_host` and `target_port` are omitted, the address registered for `server_name` in
 Velocity is used. In Compose, an explicit service DNS name such as `purpur:25565` avoids accidental
@@ -161,9 +161,9 @@ and the proxy log names the cause (`Cannot reach Docker: DOCKER_HOST uses ssh://
 does not support.`). Set `docker.endpoint`, or `DOCKER_HOST`, to a `unix://` or plain `tcp://`
 address, or use the socket-proxy sidecar. An explicit `endpoint` is always used as configured.
 
-The selected endpoint is logged as `Docker access: …` on the first Docker operation
-and after a reload that changes the `docker` section, and the resolved endpoint is logged when it
-changes. Every startup and reload preflight logs `AutoStopper <context> preflight Docker access: …`,
+How Docker is reached is logged as `Docker access: …` on the first Docker operation and after a
+reload that changes the `docker` section. The resolved endpoint is logged as
+`Docker Engine API endpoint: …` on the first request and whenever it changes. Every startup and reload preflight logs `AutoStopper <context> preflight Docker access: …`,
 and `/autostopper status` ends with a `Docker:` line. A reload that changes the `docker` section
 applies to the next Docker operation; operations already running finish on the previous endpoint.
 
@@ -205,7 +205,7 @@ entries from the rejected file.
 | `STARTING` | One shared start/readiness operation is active; the status may include waiting-player count. |
 | `READY` | Docker reports the container running and AutoStopper has completed readiness for the current mapping lifecycle. |
 | `RUNNING_UNVERIFIED` | Docker reports the container running, but AutoStopper has not verified configured readiness in the current lifecycle generation. Player or manual demand performs readiness before connection. |
-| `STOPPING` | An automatic inactivity stop is in progress. |
+| `STOPPING` | An automatic inactivity stop, a manual stop, or the stop half of a restart is in progress. |
 | `FAILED` | The latest Docker or lifecycle observation failed. The line includes its age and safe detail; `/autostopper status <server>` adds the remediation. |
 | `DOCKER_UNAVAILABLE` | Docker cannot be reached: the daemon or socket proxy is down, access is denied, or the configured environment points at an unsupported endpoint. |
 

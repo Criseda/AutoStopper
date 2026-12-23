@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -15,8 +16,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SocketMinecraftStatusProbeTest {
@@ -40,6 +44,22 @@ class SocketMinecraftStatusProbeTest {
         } finally {
             shutdown(responderExecutor);
         }
+    }
+
+    @Test
+    void nameLookupIsBoundByTheConnectAndAttemptDeadlines() {
+        AtomicReference<Duration> limit = new AtomicReference<>();
+        SocketMinecraftStatusProbe slowDns = new SocketMinecraftStatusProbe((host, timeout) -> {
+            limit.set(timeout);
+            throw new TimeoutException("lookup of " + host);
+        });
+
+        assertEquals(MinecraftStatusProbe.Outcome.TIMED_OUT, slowDns.probe("slow.example", 25565,
+                Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofSeconds(5)).outcome());
+        assertTrue(limit.get().toMillis() <= 300, "connect_timeout_millis covers the lookup");
+
+        slowDns.probe("slow.example", 25565, Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofMillis(200));
+        assertTrue(limit.get().toMillis() <= 200, "the attempt deadline covers the lookup");
     }
 
     @Test
@@ -85,6 +105,75 @@ class SocketMinecraftStatusProbeTest {
         } finally {
             releaseResponder.countDown();
             shutdown(responderExecutor);
+        }
+    }
+
+    /** One byte per read keeps every single read inside the timeout, so only a whole-response deadline ends it. */
+    @Test
+    void trickledResponseCannotOutliveTheReadDeadline() throws Exception {
+        ExecutorService responderExecutor = Executors.newSingleThreadExecutor();
+        CountDownLatch releaseResponder = new CountDownLatch(1);
+        try (ServerSocket server = new ServerSocket(0)) {
+            Future<?> responder = responderExecutor.submit(() -> trickle(server, releaseResponder));
+
+            MinecraftStatusProbe.ProbeResult result = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                    () -> probe.probe(
+                            "127.0.0.1",
+                            server.getLocalPort(),
+                            Duration.ofSeconds(1),
+                            Duration.ofMillis(300),
+                            Duration.ofSeconds(30)));
+
+            assertEquals(MinecraftStatusProbe.Outcome.TIMED_OUT, result.outcome());
+            releaseResponder.countDown();
+            responder.get(5, TimeUnit.SECONDS);
+        } finally {
+            releaseResponder.countDown();
+            shutdown(responderExecutor);
+        }
+    }
+
+    @Test
+    void trickledResponseCannotOutliveTheAttemptDeadline() throws Exception {
+        ExecutorService responderExecutor = Executors.newSingleThreadExecutor();
+        CountDownLatch releaseResponder = new CountDownLatch(1);
+        try (ServerSocket server = new ServerSocket(0)) {
+            Future<?> responder = responderExecutor.submit(() -> trickle(server, releaseResponder));
+
+            MinecraftStatusProbe.ProbeResult result = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                    () -> probe.probe(
+                            "127.0.0.1",
+                            server.getLocalPort(),
+                            Duration.ofSeconds(1),
+                            Duration.ofSeconds(30),
+                            Duration.ofMillis(300)));
+
+            assertEquals(MinecraftStatusProbe.Outcome.TIMED_OUT, result.outcome());
+            releaseResponder.countDown();
+            responder.get(5, TimeUnit.SECONDS);
+        } finally {
+            releaseResponder.countDown();
+            shutdown(responderExecutor);
+        }
+    }
+
+    /** Announces a large status packet, then sends it one byte every 20ms until released or hung up on. */
+    private void trickle(ServerSocket server, CountDownLatch releaseResponder) {
+        try {
+            server.setSoTimeout(1_000);
+            try (Socket socket = server.accept()) {
+                DataOutputStream output = new DataOutputStream(socket.getOutputStream());
+                writeVarInt(output, 1_000_000);
+                while (!releaseResponder.await(20, TimeUnit.MILLISECONDS)) {
+                    output.writeByte(0);
+                }
+            }
+        } catch (SocketTimeoutException noConnection) {
+            // No connection arrived; nothing to trickle to.
+        } catch (IOException hungUp) {
+            // The probe closed the connection, as it should.
+        } catch (Exception error) {
+            throw new RuntimeException(error);
         }
     }
 

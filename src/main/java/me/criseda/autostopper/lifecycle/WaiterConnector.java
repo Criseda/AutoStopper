@@ -78,7 +78,7 @@ final class WaiterConnector {
         }
 
         String serverName = entry.mapping().serverName();
-        LifecycleRuntime.ReconnectPermit permit = runtime.grantReconnect(waiter.playerId(), serverName);
+        LifecycleRuntime.ReconnectPermit permit = runtime.grantReconnect(waiter.player(), serverName);
         CompletableFuture<ConnectionRequestBuilder.Result> connection;
         try {
             connection = waiter.player().createConnectionRequest(waiter.targetServer()).connect();
@@ -202,7 +202,7 @@ final class WaiterConnector {
         }
         StringBuilder flattened = new StringBuilder();
         appendPlainText(reason.get(), flattened, 0);
-        String text = flattened.toString().replaceAll("\\p{Cntrl}+", " ").strip();
+        String text = flattened.toString().replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+", " ").strip();
         if (text.isEmpty()) {
             return "no reason given";
         }

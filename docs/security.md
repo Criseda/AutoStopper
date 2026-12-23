@@ -27,8 +27,8 @@ autostopper-docker:
   command:
     - -listenip=0.0.0.0
     - -allowfrom=velocity
-    - -allowGET=^(/v[0-9.]+)?/(_ping|containers/[a-zA-Z0-9_.-]+/json)$
-    - -allowPOST=^(/v[0-9.]+)?/containers/[a-zA-Z0-9_.-]+/(start|stop)$
+    - -allowGET=^(/v[0-9.]+)?/(_ping|containers/(purpur-server|fabric-server)/json)$
+    - -allowPOST=^(/v[0-9.]+)?/containers/(purpur-server|fabric-server)/(start|stop)$
   volumes:
     - /var/run/docker.sock:/var/run/docker.sock:ro
   networks:
@@ -37,9 +37,15 @@ autostopper-docker:
 
 What each part does:
 
-- **Allowlist.** Velocity may ping the daemon, inspect a container, and start or stop it. Every
-  other request is refused with 403 or 405, including container create, exec, kill, delete,
-  restart, logs, and listing containers or images.
+- **Allowlist.** Velocity may ping the daemon, and inspect, start or stop the containers named in
+  `-allowGET` and `-allowPOST`. Every other request is refused with 403 or 405, including any
+  request about another container, and create, exec, kill, delete, restart, logs, and listing
+  containers or images.
+- **Container names.** List the `container_name` of every server AutoStopper manages, separated by
+  `|`, in both lines, and update both when you add or rename one. A server that is not listed fails
+  with `Docker endpoint refused the request`. Do not replace the names with a pattern that matches
+  every container: inspect returns environment variables, which often hold passwords and tokens, so
+  Velocity could then read the secrets of every container on the host, and stop any of them.
 - **`-allowfrom=velocity`.** Only the `velocity` service may connect. This matters on Linux: the
   Docker host can reach containers on `internal: true` networks through the bridge address, so with
   a CIDR such as `0.0.0.0/0` any local user could use the proxy. The name is looked up per request,
@@ -57,26 +63,14 @@ What each part does:
 
 What it does **not** protect:
 
-- **Any container can be stopped or started.** The container-name pattern matches every container
-  on the host, not only your backends. Pin it to your backends if other workloads share the daemon:
-
-  ```yaml
-  - -allowPOST=^(/v[0-9.]+)?/containers/(purpur-server|fabric-server)/(start|stop)$
-  ```
-
-  Pin `-allowGET` the same way to keep other containers out of inspect:
-
-  ```yaml
-  - -allowGET=^(/v[0-9.]+)?/(_ping|containers/(purpur-server|fabric-server)/json)$
-  ```
-- **Inspect returns a container's environment variables**, which often hold passwords and tokens.
-  Pinning `-allowGET` to your backends keeps other containers' secrets out of reach.
+- **The containers you list.** Velocity can stop or start them and read their environment variables
+  through inspect. Keep secrets that Velocity must not see out of those variables.
 - **The proxy itself** is a root process holding the socket. Treat its image like any other
   host-level code.
 
-Within those limits, a compromised Velocity, plugin, or proxy container can stop and start
-containers and read what inspect returns, but it cannot create, reconfigure, or exec into
-containers through Docker.
+Within those limits, a compromised Velocity, plugin, or proxy container can stop and start the
+listed containers and read what inspect returns for them, but it cannot reach other containers, or
+create, reconfigure, or exec into containers through Docker.
 
 ## Direct socket mount
 

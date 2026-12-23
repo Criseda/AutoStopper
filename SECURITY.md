@@ -30,17 +30,19 @@ individually for accepted reports.
 
 ## Scope
 
-AutoStopper controls a Docker daemon through the local socket. As documented in
-[`docs/security.md`](docs/security.md), that access is host-root-equivalent: a compromise of the
-proxy process or a plugin running alongside AutoStopper is a compromise of the Docker host. Reports
+AutoStopper controls a Docker daemon. What a compromised proxy process or plugin can do with that
+depends on the deployment, as documented in [`docs/security.md`](docs/security.md). With the socket
+proxy from the examples, it can inspect, start and stop the listed containers. With the socket
+mounted into Velocity, access is host-root-equivalent, and a compromise of the proxy is a compromise
+of the Docker host. Reports
 that rely on already-root access, or that require an attacker to have configuration or reload
 permission, may be considered by design rather than treated as AutoStopper vulnerabilities.
 
 ## Supported versions
 
 Only the current release receives security fixes. That release is
-[3.0.1](https://github.com/Criseda/AutoStopper/releases/tag/3.0.1) at the time of writing; older
-releases, including 1.1.2, 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, and 3.0.0, are unsupported. Fixes are released as a new current release; there is
+[3.0.2](https://github.com/Criseda/AutoStopper/releases/tag/3.0.2) at the time of writing; older
+releases, including 1.1.2, 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 3.0.0, and 3.0.1, are unsupported. Fixes are released as a new current release; there is
 no separate security-patch line for older versions. Follow the [2.3.x to 3.0.0 migration
 guide](docs/migration-2.3-to-3.0.0.md) (from 2.2.0, the [2.2.0 to 2.3.0
 guide](docs/migration-2.2.0-to-2.3.0.md) first; from 1.1.2, the [1.1.2 to 2.0.0

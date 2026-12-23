@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Public entry point for server lifecycle management: player connection admission, automatic
@@ -112,7 +113,7 @@ public final class ServerLifecycleCoordinator {
     }
 
     public boolean consumeReconnectPermit(Player player, String serverName) {
-        return runtime.consumeReconnect(player.getUniqueId(), serverName);
+        return runtime.consumeReconnect(player, serverName);
     }
 
     // --- Player connections ---
@@ -123,6 +124,7 @@ public final class ServerLifecycleCoordinator {
         Objects.requireNonNull(targetServer, "targetServer");
         Objects.requireNonNull(mapping, "mapping");
         String serverName = mapping.serverName();
+        discardReplacedSession(player);
         ConnectionAdmission admission = runtime.admit(mapping,
                 ConnectionAdmission.rejected(ConnectionOutcome.PROXY_SHUTDOWN),
                 ConnectionAdmission.rejected(ConnectionOutcome.MAPPING_CHANGED),
@@ -190,18 +192,37 @@ public final class ServerLifecycleCoordinator {
                 TelemetryOrigin.PLAYER_CONNECTION, outcome, Duration.ZERO, 0);
     }
 
+    /**
+     * Drops everything pending for a player session that ended. Sessions are matched by identity, not
+     * UUID: Velocity also reports a disconnect for a login it refused because that player is already
+     * online, and on an offline-mode proxy anyone can cause one without disturbing the real session.
+     */
     public void discardPlayer(Player player) {
-        UUID playerId = player.getUniqueId();
+        discardWaiters(player.getUniqueId(), waiting -> waiting == player);
+        runtime.revokeReconnects(player);
+    }
+
+    /**
+     * Drops what an earlier session of the same player still waits for. With Velocity's
+     * {@code kick-existing-players}, the new session can connect before the old one's disconnect is
+     * reported; it must not join a wait that only connects the old session.
+     */
+    private void discardReplacedSession(Player player) {
+        if (!runtime.isShutdown()) {
+            discardWaiters(player.getUniqueId(), waiting -> waiting != player);
+        }
+    }
+
+    private void discardWaiters(UUID playerId, Predicate<Player> session) {
         List<ConnectionWaiter> discarded = new ArrayList<>();
         runtime.updateAll(entry -> {
-            ConnectionWaiter waiter = entry.removeWaiter(playerId);
-            if (waiter != null) {
+            ConnectionWaiter waiter = entry.waiter(playerId);
+            if (waiter != null && session.test(waiter.player()) && entry.removeWaiter(waiter)) {
                 waiter.discard();
                 discarded.add(waiter);
             }
             return !entry.isDisposable();
         });
-        runtime.revokeReconnects(playerId);
         for (ConnectionWaiter waiter : discarded) {
             connector.abandon(waiter, ConnectionOutcome.PLAYER_DISCONNECTED);
         }

@@ -50,7 +50,7 @@ The sidecar narrows what the proxy can do through Docker; read
 [Docker socket security](security.md) for what it does and does not protect. Do this in a
 maintenance window: Velocity restarts once.
 
-1. **Add the sidecar service** to your Compose file. Copy it unchanged from the matching example
+1. **Add the sidecar service** to your Compose file. Copy it from the matching example
    ([legacy](../examples/velocity-legacy/docker-compose.yml),
    [stable](../examples/velocity-stable/docker-compose.yml),
    [preview](../examples/velocity-preview/docker-compose.yml)):
@@ -66,8 +66,8 @@ maintenance window: Velocity restarts once.
      command:
        - -listenip=0.0.0.0
        - -allowfrom=velocity
-       - -allowGET=^(/v[0-9.]+)?/(_ping|containers/[a-zA-Z0-9_.-]+/json)$
-       - -allowPOST=^(/v[0-9.]+)?/containers/[a-zA-Z0-9_.-]+/(start|stop)$
+       - -allowGET=^(/v[0-9.]+)?/(_ping|containers/(purpur-server|fabric-server)/json)$
+       - -allowPOST=^(/v[0-9.]+)?/containers/(purpur-server|fabric-server)/(start|stop)$
      volumes:
        - /var/run/docker.sock:/var/run/docker.sock:ro
      networks:
@@ -76,6 +76,9 @@ maintenance window: Velocity restarts once.
 
    `-allowfrom` must name your Velocity **service** (the key under `services:`, not its
    `container_name`). Change it if your service is not called `velocity`.
+
+   Replace `purpur-server|fabric-server` in both `-allowGET` and `-allowPOST` with the
+   `container_name` of every server AutoStopper manages, separated by `|`.
 
 2. **Add the internal network** under the top-level `networks:` key:
 

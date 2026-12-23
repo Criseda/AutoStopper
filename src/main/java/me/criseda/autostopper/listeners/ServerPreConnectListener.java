@@ -1,5 +1,6 @@
 package me.criseda.autostopper.listeners;
 
+import com.velocitypowered.api.event.PostOrder;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
@@ -23,7 +24,12 @@ public class ServerPreConnectListener {
         this.activityTracker = activityTracker;
     }
 
-    @Subscribe
+    /**
+     * Runs last so that other plugins have already denied or rerouted the connection. Only a handler
+     * that also uses {@link PostOrder#LAST} and registers later still runs after this one; its denial
+     * comes too late to keep the container asleep.
+     */
+    @Subscribe(order = PostOrder.LAST)
     public void onServerPreConnect(ServerPreConnectEvent event) {
         Player player = event.getPlayer();
         Optional<RegisteredServer> target = event.getResult().getServer();

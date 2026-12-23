@@ -1,8 +1,10 @@
 package me.criseda.autostopper.docker;
 
+import me.criseda.autostopper.net.HostResolver;
 import static me.criseda.autostopper.docker.FakeDockerEngine.Reply;
 import static me.criseda.autostopper.docker.FakeDockerEngine.inspectBody;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -97,6 +99,16 @@ public class EngineApiDockerBackendTest {
         assertFalse(failed.detail().contains("exploded"));
         assertDiagnostic(ContainerStatus.FAILED, DockerDiagnostic.INDETERMINATE, backend.inspect("mc", TIMEOUT));
         assertDiagnostic(ContainerStatus.FAILED, DockerDiagnostic.INDETERMINATE, backend.inspect("mc", TIMEOUT));
+    }
+
+    @Test
+    public void loggedErrorBodiesKeepNoControlCharacters() throws IOException {
+        FakeDockerEngine engine = tcpEngine()
+                .on(INSPECT, Reply.json(500, "{\"message\":\"a\\u009b31mb\\u2028c\\u202ed\\ne\"}"));
+
+        backend(engine).inspect("mc", TIMEOUT);
+
+        verify(logger).warn(anyString(), eq("mc"), eq(500), eq("a 31mb c d e"));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package me.criseda.autostopper.docker;
 
+import me.criseda.autostopper.net.HostResolver;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;

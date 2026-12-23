@@ -2,6 +2,7 @@ package me.criseda.autostopper.docker;
 
 import me.criseda.autostopper.config.DockerEndpoint;
 import me.criseda.autostopper.config.DockerSettings;
+import me.criseda.autostopper.net.HostResolver;
 
 import org.slf4j.Logger;
 

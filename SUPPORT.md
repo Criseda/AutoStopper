@@ -20,8 +20,8 @@ time, and there is no separate paid or prioritized channel.
 ## Supported versions
 
 Only the current release is supported. That release is
-[3.0.1](https://github.com/Criseda/AutoStopper/releases/tag/3.0.1) at the time of writing; older
-releases, including 1.1.2, 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, and 3.0.0, are unsupported and receive no fixes. Users of 2.3.x should read
+[3.0.2](https://github.com/Criseda/AutoStopper/releases/tag/3.0.2) at the time of writing; older
+releases, including 1.1.2, 2.0.0, 2.1.0, 2.1.1, 2.2.0, 2.3.0, 2.3.1, 2.3.2, 3.0.0, and 3.0.1, are unsupported and receive no fixes. Users of 2.3.x should read
 the [2.3.x to 3.0.0 migration guide](docs/migration-2.3-to-3.0.0.md), which removes the Docker CLI backend;
 users of 2.2.0 should read the [2.2.0 to 2.3.0 migration guide](docs/migration-2.2.0-to-2.3.0.md) first;
 users of 1.1.2 must follow the [1.1.2 to 2.0.0 migration
@@ -45,6 +45,7 @@ runtime lines (Stable 4.0 through 4.3 are verified at release, the rest on every
 | Stable 4.4 | Production (recommended) | 25 | `4.4.1`, build `1` |
 | Preview | Snapshot validation only | 25 | `4.4.2-SNAPSHOT`, build `2` |
 
+PaperMC no longer supports Velocity 4.0 through 4.3, so use 4.4 for new installations.
 Velocity 4.x requires at least Java 25, so the stable and preview lines cannot run on Java 21.
 Velocity 4.4.2 is supplied as a snapshot and is validated only as preview, not as a production
 baseline. Other Velocity, Java, proxy-image, and backend combinations are not part of the tested

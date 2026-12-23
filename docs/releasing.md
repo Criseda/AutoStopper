@@ -36,6 +36,8 @@ been exposed.
    `minecraftVersionRange` endpoints in `release/release-metadata.json` when the supported
    Minecraft range changes. The source Velocity descriptor must remain `${project.version}`.
    Do not hand-edit the Modrinth game-version selector; the workflow derives it from the range.
+   Set `previousTag` in `release/release-metadata.json` to the release before this one, and name the
+   new release as current in `README.md`, `SECURITY.md`, `SUPPORT.md`, and the bug report form.
    Bump the pinned `MODRINTH_PROJECTS: "autostopper:X.Y.Z"` in the three examples and the README
    installation step. Release preflight (`validate-source`) rejects a tag whose version differs
    from those pins, and CI requires the four pins to agree.
@@ -137,8 +139,8 @@ There is no long-lived hotfix or release branch and nothing to back-merge.
 ## Reruns and partial publication
 
 Rerun the failed job first. If that run's tagged workflow code cannot complete recovery, merge the
-fix through protected `master` without moving the release tag. Add protected branch `master` to the
-`release` environment's deployment branches, then manually run `Validated release recovery` from
+fix through protected `master` without moving the release tag. Check that the `release` environment
+still allows deployments from `master`, then manually run `Validated release recovery` from
 `master` with the immutable tag and failed source-run ID. The recovery workflow requires every
 source candidate gate to have passed, reuses only that run's preserved artifact, verifies its
 manifest, hashes, and build attestation, and enters the same approval-gated publisher.

@@ -2,6 +2,7 @@ package me.criseda.autostopper.config;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +44,8 @@ public class AutoStopperConfigTest {
     @BeforeEach
     public void setup() {
         knownServers.addAll(List.of("test-server", "server1", "server2", "sérver"));
-        config = new AutoStopperConfig(tempDir, logger, knownServers::contains);
+        config = new AutoStopperConfig(tempDir, logger,
+                name -> knownServers.stream().filter(name::equalsIgnoreCase).findFirst());
         configFile = tempDir.resolve("config.yml");
     }
 
@@ -331,6 +333,39 @@ public class AutoStopperConfigTest {
         assertTrue(errors.contains("monitored_servers[2].server_name: unknown Velocity server"));
         assertTrue(errors.contains("monitored_servers[3].server_name: must not be blank"));
         assertTrue(errors.contains("monitored_servers[3].container_name: must not be blank"));
+    }
+
+    @Test
+    public void serverNameThatDiffersFromVelocityOnlyInCaseUsesVelocitysSpelling() throws IOException {
+        writeConfig("""
+                monitored_servers:
+                  - server_name: Server1
+                    container_name: container1
+                """);
+
+        ConfigLoadResult result = config.loadConfig();
+
+        assertTrue(result.successful());
+        assertEquals("container1", result.snapshot().server("server1").orElseThrow().containerName());
+        assertTrue(result.snapshot().server("Server1").isEmpty());
+        verify(logger).warn(contains("as Velocity spells it"),
+                eq("monitored_servers[0]"), eq("server1"), eq("Server1"));
+    }
+
+    @Test
+    public void serverNamesThatDifferOnlyInCaseAreDuplicates() throws IOException {
+        writeConfig("""
+                monitored_servers:
+                  - server_name: server1
+                    container_name: container1
+                  - server_name: Server1
+                    container_name: container2
+                """);
+
+        ConfigLoadResult result = config.loadConfig();
+
+        assertFalse(result.successful());
+        assertTrue(result.errorSummary().contains("monitored_servers[1].server_name: duplicate"));
     }
 
     @Test

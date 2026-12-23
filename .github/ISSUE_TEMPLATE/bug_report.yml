@@ -12,7 +12,7 @@ body:
         > daemon or host details that would help an attacker.
         >
         > Security vulnerabilities must not be filed here. See
-        > [SECURITY.md](SECURITY.md) for private disclosure.
+        > [SECURITY.md](https://github.com/Criseda/AutoStopper/blob/master/SECURITY.md) for private disclosure.
   - type: textarea
     id: description
     attributes:
@@ -26,15 +26,15 @@ body:
     attributes:
       label: AutoStopper version
       description: Version shown by `/autostopper` or in the JAR manifest, and the download source (GitHub Releases or Modrinth).
-      placeholder: "3.0.1 from Modrinth (MODRINTH_PROJECTS) or GitHub Releases, checksum verified"
+      placeholder: "3.0.2 from Modrinth (MODRINTH_PROJECTS) or GitHub Releases, checksum verified"
     validations:
       required: true
   - type: input
     id: velocity-version
     attributes:
       label: Velocity runtime
-      description: Exact Velocity version and build number (for example `4.0.0`, build `6`).
-      placeholder: "4.0.0, build 6"
+      description: Exact Velocity version and build number (for example `4.4.1`, build `1`).
+      placeholder: "4.4.1, build 1"
     validations:
       required: true
   - type: input
@@ -81,7 +81,7 @@ body:
       label: Sanitized logs
       description: |
         Relevant proxy, plugin, and container logs, redacted. Include timestamps and the command
-        you used to capture them. Raw Docker stderr is kept only in operator logs; paste it here
+        you used to capture them. Raw Docker error output is kept only in operator logs; paste it here
         only after removing host and container identifiers you consider sensitive.
       placeholder: Paste sanitized logs between backticks, e.g. `docker compose logs velocity`.
       render: shell
@@ -96,5 +96,5 @@ body:
         1. Start the stable example stack with one mapped server.
         2. ...
         3. ...
-      validations:
-        required: true
+    validations:
+      required: true
